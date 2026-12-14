@@ -1,0 +1,34 @@
+{
+  "_note": "Provenance for every product image. Oxygen Care Supply CDN was NOT used. Official brand sites first; where the brand site is dead/parked (oxygo.com, aryahealth.com), images come from the manufacturer's authorized-dealer product photos.",
+  "inogen-rove-6": {
+    "source": "provider.inogen.com (official Inogen provider site, images served from Inogen CDN d1io3yog0oux5.cloudfront.net/inogenproviders)",
+    "page": "https://provider.inogen.com/en/products/rove-6-system"
+  },
+  "inogen-rove-4": {
+    "source": "provider.inogen.com (official Inogen provider site, images served from Inogen CDN d1io3yog0oux5.cloudfront.net/inogenproviders)",
+    "page": "https://provider.inogen.com/en/products/rove-4-system"
+  },
+  "caire-freestyle-comfort": {
+    "source": "caireinc.com (official CAIRE Inc. website)",
+    "page": "https://www.caireinc.com/product-feature-the-freestyle-comfort-portable-oxygen-concentrator/"
+  },
+  "philips-simplygo-mini": {
+    "source": "Respironics SimplyGo Mini product photos via authorized Philips Respironics dealer listings (portableoxygen.co.uk catalog hero image + LPT Medical, a Respironics authorized dealer). usa.philips.com only lists replacement parts for this unit, no main product gallery.",
+    "note": "oxygo.com and aryahealth.com are parked/dead domains; Philips sitemap has no consumer product page for SimplyGo Mini."
+  },
+  "arya-mini": {
+    "source": "ARYA Mini manufacturer product photos from LPT Medical (authorized ARYA dealer Shopify catalog). aryahealth.com is a parked GoDaddy domain with no product pages."
+  },
+  "arya-q": {
+    "source": "ARYA Q Powered by Drive manufacturer product photos from LPT Medical (authorized ARYA dealer Shopify catalog, handle arya-q-powered-by-drive-portable-oxygen-concentrator). Large PNGs recompressed to JPEG via wsrv.nl."
+  },
+  "arya-go": {
+    "source": "ARYA Go manufacturer product photos from LPT Medical (authorized ARYA dealer Shopify catalog)."
+  },
+  "oxygo-fit-plus": {
+    "source": "OxyGo FIT manufacturer product photos from LPT Medical + Inspired Portable Oxygen (authorized OxyGo dealers). oxygo.com is a parked GoDaddy domain."
+  },
+  "oxygo-next-ng": {
+    "source": "OxyGo NEXT manufacturer product photos from LPT Medical (authorized OxyGo dealer Shopify catalog). oxygo.com is a parked GoDaddy domain."
+  }
+}
