@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ShopRouteImport } from './routes/shop'
@@ -19,10 +20,18 @@ import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as BrandsIndexRouteImport } from './routes/brands/index'
 import { Route as BrandsSlugRouteImport } from './routes/brands/$slug'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
+import { Route as ApiCheckoutConfigRouteImport } from './routes/api/checkout/config'
+import { Route as ApiCheckoutPaypalCaptureRouteImport } from './routes/api/checkout/paypal/capture'
+import { Route as ApiCheckoutPaypalCreateRouteImport } from './routes/api/checkout/paypal/create'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutRoute = CheckoutRouteImport.update({
+  id: '/checkout',
+  path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CompareRoute = CompareRouteImport.update({
@@ -70,9 +79,26 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCheckoutConfigRoute = ApiCheckoutConfigRouteImport.update({
+  id: '/api/checkout/config',
+  path: '/api/checkout/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCheckoutPaypalCaptureRoute =
+  ApiCheckoutPaypalCaptureRouteImport.update({
+    id: '/api/checkout/paypal/capture',
+    path: '/api/checkout/paypal/capture',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiCheckoutPaypalCreateRoute = ApiCheckoutPaypalCreateRouteImport.update({
+  id: '/api/checkout/paypal/create',
+  path: '/api/checkout/paypal/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
@@ -82,9 +108,13 @@ export interface FileRoutesByFullPath {
   '/products/$slug': typeof ProductsSlugRoute
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
+  '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
+  '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
@@ -94,10 +124,14 @@ export interface FileRoutesByTo {
   '/products/$slug': typeof ProductsSlugRoute
   '/blog': typeof BlogIndexRoute
   '/brands': typeof BrandsIndexRoute
+  '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
+  '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
@@ -107,11 +141,15 @@ export interface FileRoutesById {
   '/products/$slug': typeof ProductsSlugRoute
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
+  '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
+  '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/checkout'
     | '/compare'
     | '/contact'
     | '/shop'
@@ -121,9 +159,13 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/blog/'
     | '/brands/'
+    | '/api/checkout/config'
+    | '/api/checkout/paypal/capture'
+    | '/api/checkout/paypal/create'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/checkout'
     | '/compare'
     | '/contact'
     | '/shop'
@@ -133,9 +175,13 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/blog'
     | '/brands'
+    | '/api/checkout/config'
+    | '/api/checkout/paypal/capture'
+    | '/api/checkout/paypal/create'
   id:
     | '__root__'
     | '/'
+    | '/checkout'
     | '/compare'
     | '/contact'
     | '/shop'
@@ -145,10 +191,14 @@ export interface FileRouteTypes {
     | '/products/$slug'
     | '/blog/'
     | '/brands/'
+    | '/api/checkout/config'
+    | '/api/checkout/paypal/capture'
+    | '/api/checkout/paypal/create'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CheckoutRoute: typeof CheckoutRoute
   CompareRoute: typeof CompareRoute
   ContactRoute: typeof ContactRoute
   ShopRoute: typeof ShopRoute
@@ -158,6 +208,9 @@ export interface RootRouteChildren {
   ProductsSlugRoute: typeof ProductsSlugRoute
   BlogIndexRoute: typeof BlogIndexRoute
   BrandsIndexRoute: typeof BrandsIndexRoute
+  ApiCheckoutConfigRoute: typeof ApiCheckoutConfigRoute
+  ApiCheckoutPaypalCaptureRoute: typeof ApiCheckoutPaypalCaptureRoute
+  ApiCheckoutPaypalCreateRoute: typeof ApiCheckoutPaypalCreateRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -167,6 +220,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout': {
+      id: '/checkout'
+      path: '/checkout'
+      fullPath: '/checkout'
+      preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/compare': {
@@ -232,11 +292,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/checkout/config': {
+      id: '/api/checkout/config'
+      path: '/api/checkout/config'
+      fullPath: '/api/checkout/config'
+      preLoaderRoute: typeof ApiCheckoutConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/checkout/paypal/capture': {
+      id: '/api/checkout/paypal/capture'
+      path: '/api/checkout/paypal/capture'
+      fullPath: '/api/checkout/paypal/capture'
+      preLoaderRoute: typeof ApiCheckoutPaypalCaptureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/checkout/paypal/create': {
+      id: '/api/checkout/paypal/create'
+      path: '/api/checkout/paypal/create'
+      fullPath: '/api/checkout/paypal/create'
+      preLoaderRoute: typeof ApiCheckoutPaypalCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CheckoutRoute: CheckoutRoute,
   CompareRoute: CompareRoute,
   ContactRoute: ContactRoute,
   ShopRoute: ShopRoute,
@@ -246,6 +328,9 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsSlugRoute: ProductsSlugRoute,
   BlogIndexRoute: BlogIndexRoute,
   BrandsIndexRoute: BrandsIndexRoute,
+  ApiCheckoutConfigRoute: ApiCheckoutConfigRoute,
+  ApiCheckoutPaypalCaptureRoute: ApiCheckoutPaypalCaptureRoute,
+  ApiCheckoutPaypalCreateRoute: ApiCheckoutPaypalCreateRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

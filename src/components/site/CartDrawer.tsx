@@ -1,8 +1,6 @@
-import { useMemo, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import {
-  AlertCircle,
-  CircleCheck,
   Gift,
   MapPin,
   Minus,
@@ -21,31 +19,10 @@ import { useDialogA11y } from "./useDialogA11y";
 
 const LOCATION_TYPES: LocationType[] = ["House", "Apartment", "Business", "Hospital"];
 
-type Placed = {
-  id: string;
-  deliveryDate: string;
-  zip: string;
-  locationType: LocationType;
-  giftMessage: string;
-  total: number;
-};
-
 const todayISO = () => {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
-};
-
-const formatDate = (iso: string) => {
-  if (!iso) return "—";
-  const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
 };
 
 export function CartDrawer() {
@@ -59,7 +36,6 @@ export function CartDrawer() {
     removeLine,
     delivery,
     checkDelivery,
-    clear,
     cartSlugs,
     ownedAccessoryIds,
     addAccessory,
@@ -72,37 +48,16 @@ export function CartDrawer() {
     giftMessage,
     setGiftMessage,
   } = useCart();
-  const [placed, setPlaced] = useState<Placed | null>(null);
-  const [error, setError] = useState("");
-  const zipRef = useRef<HTMLInputElement>(null);
-  const dateRef = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
   const dialogRef = useDialogA11y(isOpen, closeCart);
   const today = useMemo(todayISO, []);
   if (!isOpen) return null;
 
-  const upsell =
-    !placed && lines.length > 0 ? attachmentOptions(cartSlugs, ownedAccessoryIds).slice(0, 2) : [];
+  const upsell = lines.length > 0 ? attachmentOptions(cartSlugs, ownedAccessoryIds).slice(0, 2) : [];
 
   const handleCheckout = () => {
-    if (!zip.trim()) {
-      setError("Please enter the Zip Code and Delivery Date.");
-      zipRef.current?.focus();
-      return;
-    }
-    if (!deliveryDate) {
-      setError("Please enter the Zip Code and Delivery Date.");
-      dateRef.current?.focus();
-      return;
-    }
-    setError("");
-    setPlaced({
-      id: `O2G-${Math.floor(100000 + Math.random() * 899999)}`,
-      deliveryDate,
-      zip,
-      locationType,
-      giftMessage: giftMessage.trim(),
-      total,
-    });
+    closeCart();
+    navigate({ to: "/checkout" });
   };
 
   return (
@@ -134,61 +89,7 @@ export function CartDrawer() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-          {placed ? (
-            <div className="animate-pop">
-              <div className="text-center">
-                <span className="mx-auto grid size-16 place-items-center rounded-full bg-mint text-success">
-                  <CircleCheck className="size-8" />
-                </span>
-                <h3 className="mt-4 text-xl font-extrabold text-navy">Order request received</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Order <span className="font-semibold text-navy">{placed.id}</span>. A specialist
-                  will email you the prescription upload link.
-                </p>
-              </div>
-
-              <dl className="mt-5 space-y-2.5 rounded-xl border border-border bg-canvas p-4 text-sm">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">Delivery date</dt>
-                  <dd className="text-right font-semibold text-navy">
-                    {formatDate(placed.deliveryDate)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">ZIP code</dt>
-                  <dd className="text-right font-semibold tabular-nums text-navy">{placed.zip}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-muted-foreground">Location type</dt>
-                  <dd className="text-right font-semibold text-navy">{placed.locationType}</dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-muted-foreground">Gift message</dt>
-                  <dd className="max-w-[60%] break-words text-right font-semibold text-navy">
-                    {placed.giftMessage || (
-                      <span className="font-normal text-muted-foreground">No gift message</span>
-                    )}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 border-t border-border pt-2.5 text-base font-extrabold text-navy">
-                  <dt>Total</dt>
-                  <dd className="tabular-nums">{money(placed.total)}</dd>
-                </div>
-              </dl>
-
-              <button
-                onClick={() => {
-                  setPlaced(null);
-                  setError("");
-                  clear();
-                  closeCart();
-                }}
-                className="mt-5 h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground"
-              >
-                Done
-              </button>
-            </div>
-          ) : lines.length === 0 ? (
+          {lines.length === 0 ? (
             <div className="mt-16 text-center">
               <ShoppingBag className="mx-auto size-10 text-muted-foreground" />
               <p className="mt-3 font-semibold text-navy">Your cart is empty</p>
@@ -310,18 +211,13 @@ export function CartDrawer() {
                     </label>
                     <div className="mt-1.5 flex gap-2">
                       <input
-                        ref={zipRef}
                         id="cart-zip"
                         value={zip}
-                        onChange={(e) => {
-                          setZip(e.target.value);
-                          setError("");
-                        }}
+                        onChange={(e) => setZip(e.target.value)}
                         inputMode="numeric"
                         autoComplete="postal-code"
                         maxLength={10}
                         placeholder="1004"
-                        aria-invalid={error ? true : undefined}
                         className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-navy outline-none focus:border-primary"
                       />
                       <button
@@ -348,20 +244,14 @@ export function CartDrawer() {
 
                   <div>
                     <label htmlFor="cart-date" className="text-sm font-semibold text-navy">
-                      Delivery date <span className="text-highlight">*</span>
+                      Delivery date
                     </label>
                     <input
-                      ref={dateRef}
                       id="cart-date"
                       type="date"
-                      required
                       min={today}
                       value={deliveryDate}
-                      onChange={(e) => {
-                        setDeliveryDate(e.target.value);
-                        setError("");
-                      }}
-                      aria-invalid={error && !deliveryDate ? true : undefined}
+                      onChange={(e) => setDeliveryDate(e.target.value)}
                       className="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-navy outline-none focus:border-primary"
                     />
                   </div>
@@ -414,23 +304,13 @@ export function CartDrawer() {
           )}
         </div>
 
-        {!placed && lines.length > 0 && (
+        {lines.length > 0 && (
           <div className="shrink-0 border-t border-border bg-background p-4 shadow-[0_-8px_24px_-20px_oklch(0.25_0.08_262/0.5)] sm:p-5">
             <div className="flex items-center justify-between text-lg font-extrabold text-navy">
               <span>Subtotal</span>
               <span className="tabular-nums">{money(total)}</span>
             </div>
             <p className="text-sm text-muted-foreground">Free shipping · Prescription required</p>
-
-            {error && (
-              <p
-                role="alert"
-                className="mt-3 flex items-start gap-2 rounded-lg bg-mint p-2.5 text-sm font-semibold text-highlight"
-              >
-                <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                {error}
-              </p>
-            )}
 
             <button
               onClick={handleCheckout}

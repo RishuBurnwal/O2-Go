@@ -122,7 +122,7 @@ function ProductPage() {
   // `model` is derived from the manufacturer name and can carry a leading ® / ™.
   const modelName = p.model.replace(/^[®™\s]+/, "").trim() || p.model;
   const addToCart = () => {
-    addProduct(p, { batteryLabel: option.label, price });
+    addProduct(p, { batteryLabel: option.label, batteryOptionId: option.id, price });
     toast.success(`${p.name} added to cart`);
   };
   const stats = [

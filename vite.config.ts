@@ -28,6 +28,6 @@ export default defineConfig({
     tanstackStart({ server: { entry: "server" } }),
     viteReact(),
     // Vercel sets VERCEL=1 during its build; nitro then emits .vercel/output.
-    ...(process.env.VERCEL ? [nitro({ preset: "vercel" })] : []),
+    ...(process.env["VERCEL"] ? [nitro({ preset: "vercel" })] : []),
   ],
 });

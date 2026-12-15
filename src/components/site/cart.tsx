@@ -6,6 +6,8 @@ export type CartLine = {
   kind: "product" | "accessory";
   slug?: string;
   accessoryId?: string;
+  /** Selected battery upgrade id, resolved against Product.batteryOptions server-side. */
+  batteryOptionId?: string;
   name: string;
   price: number;
   image: string;
@@ -26,7 +28,7 @@ type CartCtx = {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addProduct: (p: Product, opts?: { batteryLabel?: string; price?: number }) => void;
+  addProduct: (p: Product, opts?: { batteryLabel?: string; batteryOptionId?: string; price?: number }) => void;
   addAccessory: (a: Accessory) => void;
   removeLine: (key: string) => void;
   setQty: (key: string, qty: number) => void;
@@ -66,24 +68,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setGiftMessageValue(value.slice(0, 200));
   }, []);
 
-  const addProduct = useCallback((p: Product, opts?: { batteryLabel?: string; price?: number }) => {
+  const addProduct = useCallback((p: Product, opts?: { batteryLabel?: string; batteryOptionId?: string; price?: number }) => {
     const key = `${p.slug}|${opts?.batteryLabel ?? "standard"}`;
     setLines((current) => {
       const found = current.find((l) => l.key === key);
-      if (found) return current.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
-      return [
-        ...current,
-        {
-          key,
-          kind: "product",
-          slug: p.slug,
-          name: p.name,
-          price: opts?.price ?? p.price,
-          image: p.image,
-          qty: 1,
-          ...(opts?.batteryLabel ? { meta: opts.batteryLabel } : {}),
-        },
-      ];
+      if (found) return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
+      const line: CartLine = {
+        key,
+        kind: "product",
+        slug: p.slug,
+        name: p.name,
+        price: opts?.price ?? p.price,
+        image: p.image,
+        qty: 1,
+      };
+      if (opts?.batteryLabel) line.meta = opts.batteryLabel;
+      if (opts?.batteryOptionId) line.batteryOptionId = opts.batteryOptionId;
+      return [...current, line];
     });
     setAddonsOpen(true);
   }, []);
@@ -92,7 +93,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setLines((current) => {
       const key = `addon|${a.id}`;
       const found = current.find((l) => l.key === key);
-      if (found) return current.map((l) => (l.key === key ? { ...l, qty: l.qty + 1 } : l));
+      if (found) return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
       return [
         ...current,
         {
