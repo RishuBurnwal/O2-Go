@@ -31,6 +31,31 @@ const setup = () =>
     </StrictMode>,
   );
 
+describe("delivery ZIP validation", () => {
+  beforeEach(() => {
+    setup();
+  });
+
+  it("rejects anything that is not exactly 5 digits", () => {
+    act(() => {
+      api.checkDelivery("1238764235");
+    });
+
+    expect(api.zip).toBe("12387");
+    expect(api.delivery?.ok).toBe(false);
+    expect(api.delivery?.message).toMatch(/5-digit ZIP code/);
+  });
+
+  it("accepts a 5-digit ZIP", () => {
+    act(() => {
+      api.checkDelivery("91203");
+    });
+
+    expect(api.delivery?.ok).toBe(true);
+    expect(api.delivery?.message).toContain("91203");
+  });
+});
+
 describe("re-adding a product already in the cart", () => {
   beforeEach(() => {
     setup();

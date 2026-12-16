@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
-import { Check, CircleCheck, Copy, Landmark, Loader2, Upload } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Landmark, Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { store } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
@@ -10,34 +9,18 @@ type Props = {
   orderRef: string;
   /** Pre-formatted total, e.g. "$2,149". */
   totalLabel: string;
-  /** Called once when the transfer details are submitted (e.g. to clear the cart). */
-  onSubmitted: () => void;
+  /** Called once the transfer details validate; the parent shows the confirmation. */
+  onSubmitted: (payerName: string) => void;
   /** Validate the surrounding checkout form; return false to block submission. */
   validate?: () => boolean;
 };
 
-const REDIRECT_SECONDS = 10;
-
 export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate }: Props) {
-  const navigate = useNavigate();
-  const [submitted, setSubmitted] = useState(false);
-  const [seconds, setSeconds] = useState(REDIRECT_SECONDS);
   const [payerName, setPayerName] = useState("");
   const [transactionRef, setTransactionRef] = useState("");
   const [note, setNote] = useState("");
   const [fileName, setFileName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // After the shopper submits proof of payment, wait, then return home.
-  useEffect(() => {
-    if (!submitted) return;
-    const timer = window.setInterval(() => setSeconds((s) => s - 1), 1000);
-    return () => window.clearInterval(timer);
-  }, [submitted]);
-
-  useEffect(() => {
-    if (submitted && seconds <= 0) navigate({ to: "/" });
-  }, [seconds, submitted, navigate]);
 
   const copy = async (label: string, value: string) => {
     try {
@@ -79,42 +62,9 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
     if (!fileName) next["file"] = "Upload a screenshot of your transfer.";
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-    setSubmitted(true);
-    onSubmitted();
+    onSubmitted(payerName.trim());
     toast.success("Transfer details received");
   };
-
-  if (submitted) {
-    return (
-      <div
-        className="mt-4 rounded-xl border border-success/40 bg-mint p-5 animate-pop"
-        role="status"
-      >
-        <div className="flex items-start gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-success text-success-foreground">
-            <CircleCheck className="size-6" />
-          </span>
-          <div>
-            <h3 className="text-lg font-extrabold text-navy">Thank you for shopping with us</h3>
-            <p className="mt-1 text-sm text-navy">
-              We have received your response. Once we verify your payment, we will ship your product
-              immediately and keep you informed by email.
-            </p>
-            <p className="mt-2 text-sm font-semibold text-muted-foreground" aria-live="polite">
-              Taking you back to the home page in {Math.max(seconds, 0)}s…{" "}
-              <button
-                type="button"
-                onClick={() => navigate({ to: "/" })}
-                className="font-semibold text-primary underline-offset-2 hover:underline"
-              >
-                Go now
-              </button>
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="mt-4 space-y-4">
@@ -149,11 +99,9 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
         </p>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="rounded-xl border border-border bg-canvas p-4"
-      >
+      {/* Not a nested <form>: nesting is invalid HTML and the browser drops the inner
+          form, so the submit would land on the outer checkout form instead. */}
+      <div className="rounded-xl border border-border bg-canvas p-4">
         <h3 className="text-sm font-bold text-navy">Confirm your transfer for verification</h3>
         <p className="mt-1 text-xs text-muted-foreground">
           Order ID <span className="font-mono font-semibold text-navy">{orderRef}</span> · Amount{" "}
@@ -249,7 +197,8 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
         </div>
 
         <button
-          type="submit"
+          type="button"
+          onClick={handleSubmit}
           className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-success text-base font-bold text-success-foreground hover:bg-success/90"
         >
           <Upload className="size-5" /> Submit transfer details
@@ -257,7 +206,7 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
           <Loader2 className="size-3.5" /> We verify transfers within one business day.
         </p>
-      </form>
+      </div>
     </div>
   );
 }

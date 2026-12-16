@@ -72,13 +72,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [addonsOpen, setAddonsOpen] = useState(false);
   const [delivery, setDelivery] = useState<Delivery>(null);
-  const [zip, setZipValue] = useState("1004");
+  const [zip, setZipValue] = useState("");
   const [deliveryDate, setDeliveryDate] = useState("");
   const [locationType, setLocationType] = useState<LocationType>("House");
   const [giftMessage, setGiftMessageValue] = useState("");
 
   const setZip = useCallback((value: string) => {
-    setZipValue(value.replace(/\D/g, "").slice(0, 10));
+    const clean = value.replace(/\D/g, "").slice(0, 5);
+    setZipValue(clean);
+    // Editing the field invalidates the previous answer, so a stale "free delivery"
+    // note can never sit next to a half-typed ZIP.
+    setDelivery((current) => (current && current.code === clean ? current : null));
   }, []);
 
   const setGiftMessage = useCallback((value: string) => {
@@ -184,32 +188,35 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const total = useMemo(() => lines.reduce((sum, l) => sum + l.qty * l.price, 0), [lines]);
 
   const checkDelivery = useCallback((code: string) => {
-    const clean = code.replace(/\D/g, "");
-    setZipValue(clean.slice(0, 10));
-    if (clean.length < 4) {
+    const digits = code.replace(/\D/g, "");
+    // The field itself only holds 5 digits, so anything longer is a bad paste or a
+    // mistyped value and must not be answered with a delivery promise.
+    if (digits.length !== 5) {
+      setZipValue(digits.slice(0, 5));
       setDelivery({
         checked: true,
         ok: false,
-        code: clean,
-        message: "Enter a valid ZIP or postal code. Example: 1004.",
+        code: digits,
+        message: "Enter a 5-digit ZIP code (for example 91203).",
       });
       return;
     }
-    if (clean === "1004") {
+    setZipValue(digits);
+    if (digits === "10001") {
       setDelivery({
         checked: true,
         ok: true,
-        code: clean,
+        code: digits,
         message:
-          "Free delivery to New York, NY 1004. Order today for delivery in 2–3 business days.",
+          "Free delivery to New York, NY 10001. Order today for delivery in 2–3 business days.",
       });
       return;
     }
     setDelivery({
       checked: true,
       ok: true,
-      code: clean,
-      message: `Free delivery available to ${clean} in 3–5 business days.`,
+      code: digits,
+      message: `Free delivery available to ${digits} in 3–5 business days.`,
     });
   }, []);
 

@@ -7,6 +7,8 @@ import {
   Landmark,
   Loader2,
   Lock,
+  Mail,
+  MapPin,
   Minus,
   PackageCheck,
   Phone,
@@ -82,7 +84,35 @@ type ErrorKey =
 
 type Errors = Partial<Record<ErrorKey, string>>;
 
-type Confirmation = { orderId: string; deliveryDate: string; total: string };
+type OrderLine = {
+  key: string;
+  name: string;
+  meta?: string;
+  image: string;
+  qty: number;
+  price: number;
+};
+
+type OrderDetails = {
+  orderId: string;
+  paymentLabel: string;
+  bankTransfer: boolean;
+  deliveryMethod: DeliveryMethod;
+  targetDate: string;
+  locationType: LocationType;
+  customerName: string;
+  email: string;
+  phone: string;
+  address: { line1: string; line2: string; city: string; state: string; zip: string };
+  lines: OrderLine[];
+  subtotal: number;
+  discount: number;
+  coupon: string | null;
+  shippingFee: number;
+  total: number;
+  giftMessage: string;
+  rxFileName: string;
+};
 
 const ERROR_FIELD_ID: Record<ErrorKey, string> = {
   email: "co-email",
@@ -218,12 +248,11 @@ export function CheckoutForm() {
   const [summaryVisible, setSummaryVisible] = useState(false);
   const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [serverError, setServerError] = useState("");
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [order, setOrder] = useState<OrderDetails | null>(null);
   const [payMethod, setPayMethod] = useState<PayMethod>("card-credit");
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState("");
-  const [bankSubmitted, setBankSubmitted] = useState(false);
   // Payment config is owned by the server (see /api/checkout/config).
   const [config, setConfig] = useState<{ demo: boolean; clientId: string | null } | null>(null);
   const [configFailed, setConfigFailed] = useState(false);
@@ -240,6 +269,11 @@ export function CheckoutForm() {
 
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
+
+  // Read inside the PayPal SDK callbacks so the confirmation always records the
+  // method the shopper last chose.
+  const payMethodRef = useRef(payMethod);
+  payMethodRef.current = payMethod;
 
   const paypalClientId = config && !config.demo ? (config.clientId ?? "") : "";
   const configLoading = config === null && !configFailed;
@@ -326,16 +360,60 @@ export function CheckoutForm() {
     },
   });
 
-  const completeSuccess = (orderId: string, amountValue: string) => {
+  const payLabel = (method: PayMethod) => PAY_METHODS.find((m) => m.id === method)?.label ?? "Card";
+
+  /**
+   * Snapshot the order before the cart is emptied. Every value shown on the
+   * confirmation screen comes from here, so clearing the cart cannot blank it out.
+   */
+  const buildOrder = (
+    orderId: string,
+    paymentLabel: string,
+    bankTransfer: boolean,
+  ): OrderDetails => {
+    const source = fieldsRef.current;
+    return {
+      orderId,
+      paymentLabel,
+      bankTransfer,
+      deliveryMethod: source.method,
+      targetDate: source.targetDate,
+      locationType: source.locationType,
+      customerName: `${source.firstName.trim()} ${source.lastName.trim()}`.trim(),
+      email: source.email.trim(),
+      phone: source.phone.trim(),
+      address: {
+        line1: source.line1.trim(),
+        line2: source.line2.trim(),
+        city: source.city.trim(),
+        state: source.state.trim().toUpperCase(),
+        zip: source.zip.trim(),
+      },
+      lines: lines.map((line) => ({
+        key: line.key,
+        name: line.name,
+        image: line.image,
+        qty: line.qty,
+        price: line.price,
+        ...(line.meta ? { meta: line.meta } : {}),
+      })),
+      subtotal,
+      discount,
+      coupon: appliedCoupon,
+      shippingFee,
+      total: grandTotal,
+      giftMessage: source.giftMessage.trim(),
+      rxFileName: source.fileName,
+    };
+  };
+
+  const completeSuccess = (orderId: string, paymentLabel: string, bankTransfer: boolean) => {
+    const details = buildOrder(orderId, paymentLabel, bankTransfer);
     if (!clearedRef.current) {
       clearedRef.current = true;
       clear();
     }
-    setConfirmation({
-      orderId,
-      deliveryDate: fieldsRef.current.targetDate,
-      total: amountValue,
-    });
+    setOrder(details);
     setStatus("success");
   };
 
@@ -377,8 +455,8 @@ export function CheckoutForm() {
     try {
       const payload = buildPayload(fieldsRef.current);
       const orderId = await runCreate(payload);
-      const amountValue = await runCapture(orderId, payload);
-      completeSuccess(orderId, amountValue);
+      await runCapture(orderId, payload);
+      completeSuccess(orderId, payLabel(payMethodRef.current), false);
     } catch (error) {
       setStatus("error");
       setServerError(
@@ -446,8 +524,8 @@ export function CheckoutForm() {
             setStatus("submitting");
             setServerError("");
             try {
-              const amountValue = await runCapture(data.orderID, buildPayload(fieldsRef.current));
-              completeSuccess(data.orderID, amountValue);
+              await runCapture(data.orderID, buildPayload(fieldsRef.current));
+              completeSuccess(data.orderID, payLabel(payMethodRef.current), false);
             } catch (error) {
               setStatus("error");
               setServerError(
@@ -474,7 +552,7 @@ export function CheckoutForm() {
   }, [status]);
 
   /* --------------------------- empty-cart guard --------------------------- */
-  if (!confirmation && !bankSubmitted && lines.length === 0) {
+  if (!order && lines.length === 0) {
     return (
       <div className="card-soft mx-auto mt-8 max-w-xl p-8 text-center">
         <ShoppingBagEmpty />
@@ -493,7 +571,8 @@ export function CheckoutForm() {
   }
 
   /* ------------------------------ confirmation ---------------------------- */
-  if (confirmation) {
+  if (order) {
+    const firstName = order.customerName.split(" ")[0] ?? "";
     return (
       <div className="mx-auto mt-8 max-w-2xl animate-pop">
         <div className="card-soft p-6 md:p-8">
@@ -505,28 +584,123 @@ export function CheckoutForm() {
             tabIndex={-1}
             className="mt-4 text-2xl font-extrabold text-navy outline-none md:text-3xl"
           >
-            Thank you — your order is confirmed
+            {firstName
+              ? `Thank you, ${firstName} — your order is confirmed`
+              : "Thank you — your order is confirmed"}
           </h2>
           <p className="mt-2 text-muted-foreground">
-            Your payment is authorized and will be charged after we verify your prescription.
+            Thank you for choosing {store.name}. Your confirmation has been sent to{" "}
+            <span className="font-semibold text-navy">{order.email}</span>.
+          </p>
+          <p className="mt-2 text-muted-foreground">
+            {order.bankTransfer
+              ? "We have received your transfer details. Once our team verifies your payment, we will ship your order right away and keep you updated by email."
+              : "Your payment is authorized and will be charged after we verify your prescription. We will email you at every step of the way."}
           </p>
 
           <dl className="mt-6 space-y-2.5 rounded-xl border border-border bg-canvas p-4 text-sm">
             <div className="flex justify-between gap-3">
               <dt className="text-muted-foreground">Order number</dt>
-              <dd className="font-mono text-right font-bold text-navy">{confirmation.orderId}</dd>
+              <dd className="font-mono text-right font-bold text-navy">{order.orderId}</dd>
             </div>
             <div className="flex justify-between gap-3">
-              <dt className="text-muted-foreground">Delivery date</dt>
+              <dt className="text-muted-foreground">Payment method</dt>
+              <dd className="text-right font-semibold text-navy">{order.paymentLabel}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Delivery</dt>
               <dd className="text-right font-semibold text-navy">
-                {formatDate(confirmation.deliveryDate)}
+                {order.deliveryMethod === "expedited"
+                  ? "Expedited · 1–2 business days"
+                  : "Standard · 3–5 business days"}
               </dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Preferred date</dt>
+              <dd className="text-right font-semibold text-navy">{formatDate(order.targetDate)}</dd>
             </div>
             <div className="flex justify-between gap-3 border-t border-border pt-2.5 text-base font-extrabold text-navy">
               <dt>Total</dt>
-              <dd className="tabular-nums">
-                {confirmation.total ? `$${confirmation.total}` : "—"}
+              <dd className="tabular-nums">{money(order.total)}</dd>
+            </div>
+          </dl>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-border p-4 text-sm">
+              <p className="flex items-center gap-2 font-bold text-navy">
+                <MapPin className="size-4 text-primary" /> Shipping to
+              </p>
+              <address className="mt-2 not-italic text-muted-foreground">
+                <span className="block font-semibold text-navy">{order.customerName}</span>
+                <span className="block">{order.address.line1}</span>
+                {order.address.line2 && <span className="block">{order.address.line2}</span>}
+                <span className="block">
+                  {order.address.city}, {order.address.state} {order.address.zip}
+                </span>
+                <span className="block">Location: {order.locationType}</span>
+              </address>
+            </div>
+            <div className="rounded-xl border border-border p-4 text-sm">
+              <p className="flex items-center gap-2 font-bold text-navy">
+                <Mail className="size-4 text-primary" /> Contact
+              </p>
+              <p className="mt-2 break-words text-muted-foreground">{order.email}</p>
+              {order.phone && <p className="mt-1 text-muted-foreground">{order.phone}</p>}
+              <p className="mt-1 text-muted-foreground">
+                {order.lines.length} item{order.lines.length === 1 ? "" : "s"} in this order
+              </p>
+            </div>
+          </div>
+
+          {order.giftMessage && (
+            <p className="mt-4 rounded-xl bg-canvas p-3 text-sm text-muted-foreground">
+              <span className="font-semibold text-navy">Gift message:</span> {order.giftMessage}
+            </p>
+          )}
+
+          <h3 className="mt-6 text-lg font-bold text-navy">Your items</h3>
+          <ul className="mt-3 space-y-3">
+            {order.lines.map((line) => (
+              <li key={line.key} className="flex gap-3 rounded-xl border border-border p-3">
+                <img
+                  src={line.image}
+                  alt=""
+                  className="size-14 shrink-0 rounded-lg bg-canvas object-cover"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold leading-snug text-navy">{line.name}</p>
+                  {line.meta && <p className="text-xs text-muted-foreground">{line.meta}</p>}
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Qty {line.qty} · {money(line.price)} each
+                  </p>
+                </div>
+                <span className="shrink-0 text-sm font-bold tabular-nums text-navy">
+                  {money(line.price * line.qty)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Subtotal</dt>
+              <dd className="font-semibold tabular-nums text-navy">{money(order.subtotal)}</dd>
+            </div>
+            {order.discount > 0 && (
+              <div className="flex justify-between text-success">
+                <dt>Coupon ({order.coupon})</dt>
+                <dd className="font-semibold tabular-nums">− {money(order.discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">Shipping</dt>
+              <dd className="font-semibold tabular-nums text-navy">
+                {order.shippingFee > 0 ? money(order.shippingFee) : "Free"}
               </dd>
+            </div>
+            <div className="flex justify-between border-t border-border pt-2.5 text-base font-extrabold text-navy">
+              <dt>Total</dt>
+              <dd className="tabular-nums">{money(order.total)}</dd>
             </div>
           </dl>
 
@@ -536,25 +710,25 @@ export function CheckoutForm() {
               Prescription next steps
             </p>
             <p className="mt-1 text-muted-foreground">
-              {fields.fileName
-                ? `We received your prescription file (${fields.fileName}). Our team verifies most prescriptions within 1–2 business days.`
+              {order.rxFileName
+                ? `We received your prescription file (${order.rxFileName}). Our team verifies most prescriptions within 1–2 business days.`
                 : "Send your prescription by email or have your doctor fax it. We verify most prescriptions within 1–2 business days. Shipping begins right after."}
             </p>
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <a
-              href={store.phoneHref}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              <Phone className="size-4" /> Call {store.phone}
-            </a>
             <Link
               to="/shop"
-              className="inline-flex h-11 items-center rounded-xl border-2 border-primary/25 px-5 font-semibold text-primary hover:border-primary"
+              className="inline-flex h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
             >
               Continue shopping
             </Link>
+            <a
+              href={store.phoneHref}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-primary/25 px-5 font-semibold text-primary hover:border-primary"
+            >
+              <Phone className="size-4" /> Call {store.phone}
+            </a>
           </div>
         </div>
       </div>
@@ -1178,10 +1352,9 @@ export function CheckoutForm() {
               orderRef={orderRef.current}
               totalLabel={money(grandTotal)}
               validate={validateAll}
-              onSubmitted={() => {
-                setBankSubmitted(true);
-                clear();
-              }}
+              onSubmitted={(payerName) =>
+                completeSuccess(orderRef.current, `Bank transfer — ${payerName}`, true)
+              }
             />
           ) : configLoading ? (
             <button

@@ -226,8 +226,8 @@ export function CartDrawer() {
                         onChange={(e) => setZip(e.target.value)}
                         inputMode="numeric"
                         autoComplete="postal-code"
-                        maxLength={10}
-                        placeholder="1004"
+                        maxLength={5}
+                        placeholder="91203"
                         className="h-11 min-w-0 flex-1 rounded-xl border border-border bg-background px-3 text-navy outline-none focus:border-primary"
                       />
                       <button
