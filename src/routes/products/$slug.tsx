@@ -122,8 +122,9 @@ function ProductPage() {
   // `model` is derived from the manufacturer name and can carry a leading ® / ™.
   const modelName = p.model.replace(/^[®™\s]+/, "").trim() || p.model;
   const addToCart = () => {
-    addProduct(p, { batteryLabel: option.label, batteryOptionId: option.id, price });
-    toast.success(`${p.name} added to cart`);
+    const added = addProduct(p, { batteryLabel: option.label, batteryOptionId: option.id, price });
+    if (added) toast.success(`${p.name} added to cart`);
+    return added;
   };
   const stats = [
     { i: Feather, v: `${p.weight} lb`, l: "Lightweight design" },
@@ -304,8 +305,7 @@ function ProductPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    addToCart();
-                    openCart();
+                    if (addToCart()) openCart();
                   }}
                   className="h-13 rounded-xl bg-sky px-5 font-bold text-primary hover:bg-secondary"
                 >

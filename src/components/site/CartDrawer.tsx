@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   Gift,
@@ -16,6 +16,7 @@ import { attachmentOptions, money } from "@/lib/catalog";
 import { useCart, type LocationType } from "./cart";
 import { cn } from "@/lib/utils";
 import { useDialogA11y } from "./useDialogA11y";
+import { DateField } from "./DateField";
 
 const LOCATION_TYPES: LocationType[] = ["House", "Apartment", "Business", "Hospital"];
 
@@ -51,9 +52,13 @@ export function CartDrawer() {
   const navigate = useNavigate();
   const dialogRef = useDialogA11y(isOpen, closeCart);
   const today = useMemo(todayISO, []);
+  // A fast text selection can end on the backdrop; only close when the press
+  // started on the backdrop itself, otherwise typing/selecting would slam the
+  // drawer shut (the reported cart-close glitch).
+  const downOnBackdrop = useRef(false);
   if (!isOpen) return null;
 
-  const upsell = lines.length > 0 ? attachmentOptions(cartSlugs, ownedAccessoryIds).slice(0, 2) : [];
+  const upsell = lines.length > 0 ? attachmentOptions(cartSlugs, ownedAccessoryIds) : [];
 
   const handleCheckout = () => {
     closeCart();
@@ -63,7 +68,12 @@ export function CartDrawer() {
   return (
     <div
       className="fixed inset-0 z-[65] flex justify-end bg-navy/50 animate-fade-in"
-      onClick={closeCart}
+      onMouseDown={(e) => {
+        downOnBackdrop.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        if (downOnBackdrop.current && e.target === e.currentTarget) closeCart();
+      }}
     >
       <aside
         ref={dialogRef}
@@ -157,12 +167,12 @@ export function CartDrawer() {
                     id="upsell-title"
                     className="flex items-center gap-2 text-sm font-bold text-navy"
                   >
-                    <Sparkles className="size-4 text-primary" /> Make it extra special
+                    <Sparkles className="size-4 text-primary" /> Suggested for you
                   </h3>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Compatible extras that fit what is already in your cart.
+                    Extras that fit what is already in your cart but are not added yet.
                   </p>
-                  <ul className="mt-2 space-y-2">
+                  <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
                     {upsell.map((a) => (
                       <li
                         key={a.id}
@@ -246,13 +256,13 @@ export function CartDrawer() {
                     <label htmlFor="cart-date" className="text-sm font-semibold text-navy">
                       Delivery date
                     </label>
-                    <input
+                    <DateField
                       id="cart-date"
-                      type="date"
+                      label="Delivery date"
                       min={today}
                       value={deliveryDate}
-                      onChange={(e) => setDeliveryDate(e.target.value)}
-                      className="mt-1.5 h-11 w-full min-w-0 rounded-xl border border-border bg-background px-3 text-navy outline-none focus:border-primary"
+                      onChange={setDeliveryDate}
+                      className="mt-1.5"
                     />
                   </div>
 

@@ -16,6 +16,7 @@ import { Footer } from "../components/site/Footer";
 import { CartProvider } from "../components/site/cart";
 import { CartDrawer } from "../components/site/CartDrawer";
 import { AddOnsModal } from "../components/site/AddOnsModal";
+import { DuplicatePrompt } from "../components/site/DuplicatePrompt";
 import { FaqSection } from "../components/site/Blocks";
 import { SmoothScroll } from "../components/site/SmoothScroll";
 import { Toaster } from "@/components/ui/sonner";
@@ -83,10 +84,18 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "O2 Go — Portable Oxygen Concentrators" },
-      { name: "description", content: "Compare and buy portable and home oxygen concentrators from Inogen, OxyGo, CAIRE, ARYA and Philips with expert guidance." },
+      {
+        name: "description",
+        content:
+          "Compare and buy portable and home oxygen concentrators from Inogen, OxyGo, CAIRE, ARYA and Philips with expert guidance.",
+      },
       { name: "author", content: "O2 Go" },
       { property: "og:title", content: "O2 Go — Portable Oxygen Concentrators" },
-      { property: "og:description", content: "Compare and buy portable and home oxygen concentrators from Inogen, OxyGo, CAIRE, ARYA and Philips with expert guidance." },
+      {
+        property: "og:description",
+        content:
+          "Compare and buy portable and home oxygen concentrators from Inogen, OxyGo, CAIRE, ARYA and Philips with expert guidance.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -98,7 +107,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -137,6 +149,7 @@ function RootComponent() {
         <Footer />
         <CartDrawer />
         <AddOnsModal />
+        <DuplicatePrompt />
         <Toaster position="top-center" />
       </CartProvider>
     </QueryClientProvider>

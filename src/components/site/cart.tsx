@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Accessory, Product } from "@/lib/catalog";
 
 export type CartLine = {
@@ -19,6 +27,8 @@ export type Delivery = { checked: boolean; ok: boolean; code: string; message: s
 
 export type LocationType = "House" | "Apartment" | "Business" | "Hospital";
 
+export type AddProductOpts = { batteryLabel?: string; batteryOptionId?: string; price?: number };
+
 type CartCtx = {
   lines: CartLine[];
   count: number;
@@ -28,7 +38,14 @@ type CartCtx = {
   isOpen: boolean;
   openCart: () => void;
   closeCart: () => void;
-  addProduct: (p: Product, opts?: { batteryLabel?: string; batteryOptionId?: string; price?: number }) => void;
+  addProduct: (p: Product, opts?: AddProductOpts) => boolean;
+  /** Set when the shopper re-adds a product already in the cart. */
+  dupPrompt: { product: Product; opts?: AddProductOpts } | null;
+  /** "Add more" — adds the duplicate product again and reopens attachments. */
+  confirmAddMore: () => void;
+  /** "Continue to cart" — dismisses the prompt and opens the cart drawer. */
+  continueToCartFromDup: () => void;
+  dismissDup: () => void;
   addAccessory: (a: Accessory) => void;
   removeLine: (key: string) => void;
   setQty: (key: string, qty: number) => void;
@@ -68,11 +85,18 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setGiftMessageValue(value.slice(0, 200));
   }, []);
 
-  const addProduct = useCallback((p: Product, opts?: { batteryLabel?: string; batteryOptionId?: string; price?: number }) => {
+  const [dupPrompt, setDupPrompt] = useState<{ product: Product; opts?: AddProductOpts } | null>(
+    null,
+  );
+  const linesRef = useRef(lines);
+  linesRef.current = lines;
+
+  const insertProduct = useCallback((p: Product, opts?: AddProductOpts) => {
     const key = `${p.slug}|${opts?.batteryLabel ?? "standard"}`;
     setLines((current) => {
       const found = current.find((l) => l.key === key);
-      if (found) return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
+      if (found)
+        return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
       const line: CartLine = {
         key,
         kind: "product",
@@ -86,14 +110,43 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (opts?.batteryOptionId) line.batteryOptionId = opts.batteryOptionId;
       return [...current, line];
     });
-    setAddonsOpen(true);
   }, []);
+
+  const addProduct = useCallback(
+    (p: Product, opts?: AddProductOpts) => {
+      const key = `${p.slug}|${opts?.batteryLabel ?? "standard"}`;
+      // Re-adding something already in the cart asks first instead of silently bumping qty.
+      if (linesRef.current.some((l) => l.key === key)) {
+        setDupPrompt({ product: p, ...(opts ? { opts } : {}) });
+        return false;
+      }
+      insertProduct(p, opts);
+      setAddonsOpen(true);
+      return true;
+    },
+    [insertProduct],
+  );
+
+  const confirmAddMore = useCallback(() => {
+    if (!dupPrompt) return;
+    insertProduct(dupPrompt.product, dupPrompt.opts);
+    setDupPrompt(null);
+    setAddonsOpen(true);
+  }, [dupPrompt, insertProduct]);
+
+  const continueToCartFromDup = useCallback(() => {
+    setDupPrompt(null);
+    setOpen(true);
+  }, []);
+
+  const dismissDup = useCallback(() => setDupPrompt(null), []);
 
   const addAccessory = useCallback((a: Accessory) => {
     setLines((current) => {
       const key = `addon|${a.id}`;
       const found = current.find((l) => l.key === key);
-      if (found) return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
+      if (found)
+        return current.map((l) => (l.key === key ? { ...l, qty: Math.min(9, l.qty + 1) } : l));
       return [
         ...current,
         {
@@ -170,6 +223,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     openCart: () => setOpen(true),
     closeCart: () => setOpen(false),
     addProduct,
+    dupPrompt,
+    confirmAddMore,
+    continueToCartFromDup,
+    dismissDup,
     addAccessory,
     removeLine,
     setQty,
