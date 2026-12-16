@@ -52,8 +52,7 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
     },
   ];
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const submit = () => {
     if (validate && !validate()) return;
     const next: Record<string, string> = {};
     if (payerName.trim().length < 2) next["payerName"] = "Enter the name used for the transfer.";
@@ -66,8 +65,19 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
     toast.success("Transfer details received");
   };
 
+  /**
+   * The panel sits inside the checkout form, so Enter has to submit the transfer details
+   * rather than bubbling up to the outer form, which would start a card payment.
+   */
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter") return;
+    if ((event.target as HTMLElement).tagName === "TEXTAREA") return;
+    event.preventDefault();
+    submit();
+  };
+
   return (
-    <div className="mt-4 space-y-4">
+    <div className="mt-4 space-y-4" onKeyDown={handleKeyDown}>
       <div className="rounded-xl border border-primary/20 bg-sky p-4">
         <p className="flex items-center gap-2 text-sm font-bold text-navy">
           <Landmark className="size-4 text-primary" /> Transfer to this account
@@ -198,7 +208,7 @@ export function BankTransferPanel({ orderRef, totalLabel, onSubmitted, validate 
 
         <button
           type="button"
-          onClick={handleSubmit}
+          onClick={submit}
           className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-success text-base font-bold text-success-foreground hover:bg-success/90"
         >
           <Upload className="size-5" /> Submit transfer details

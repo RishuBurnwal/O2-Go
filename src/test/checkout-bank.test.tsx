@@ -36,6 +36,13 @@ const click = (id: string) => {
   fireEvent.click(el);
 };
 
+const uploadReceipt = () => {
+  const file = new File(["receipt"], "receipt.png", { type: "image/png" });
+  const fileInput = document.getElementById("bt-file");
+  if (!fileInput) throw new Error("missing #bt-file");
+  fireEvent.change(fileInput, { target: { files: [file] } });
+};
+
 /** Fill every field the checkout form validates, using "send Rx later". */
 const fillCheckoutForm = () => {
   setValue("co-email", "jane@example.com");
@@ -49,11 +56,11 @@ const fillCheckoutForm = () => {
   click("co-rx-later");
 };
 
+let fetchMock: ReturnType<typeof vi.fn>;
+
 beforeEach(async () => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ({ demo: true, clientId: null }) })),
-  );
+  fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ demo: true, clientId: null }) }));
+  vi.stubGlobal("fetch", fetchMock);
   // Await the async checkout-config effect so it settles inside act().
   await act(async () => {
     render(
@@ -76,10 +83,7 @@ describe("bank transfer checkout", () => {
     click("pay-bank-transfer");
     setValue("bt-name", "Jane Doe");
     setValue("bt-ref", "TXN-12345");
-    const file = new File(["receipt"], "receipt.png", { type: "image/png" });
-    const fileInput = document.getElementById("bt-file");
-    if (!fileInput) throw new Error("missing #bt-file");
-    fireEvent.change(fileInput, { target: { files: [file] } });
+    uploadReceipt();
 
     fireEvent.click(screen.getByRole("button", { name: /submit transfer details/i }));
 
@@ -100,5 +104,35 @@ describe("bank transfer checkout", () => {
 
     expect(screen.queryByText(/your order is confirmed/i)).toBeNull();
     expect(screen.getByText(/please review the highlighted fields/i)).toBeTruthy();
+  });
+
+  it("never starts a card payment while Bank Transfer is selected", () => {
+    fillCheckoutForm();
+    click("pay-bank-transfer");
+    const form = document.querySelector("form");
+    if (!form) throw new Error("no checkout form");
+
+    // Enter in a text field submits the surrounding checkout form.
+    fireEvent.submit(form);
+
+    const startedCard = fetchMock.mock.calls.some(([url]) =>
+      String(url).includes("/api/checkout/paypal/create"),
+    );
+    expect(startedCard).toBe(false);
+    expect(screen.queryByText(/your order is confirmed/i)).toBeNull();
+  });
+
+  it("submits the transfer details when Enter is pressed in a bank field", () => {
+    fillCheckoutForm();
+    click("pay-bank-transfer");
+    setValue("bt-name", "Jane Doe");
+    setValue("bt-ref", "TXN-12345");
+    uploadReceipt();
+
+    const nameInput = document.getElementById("bt-name");
+    if (!nameInput) throw new Error("missing #bt-name");
+    fireEvent.keyDown(nameInput, { key: "Enter" });
+
+    expect(screen.getByText(/your order is confirmed/i)).toBeTruthy();
   });
 });

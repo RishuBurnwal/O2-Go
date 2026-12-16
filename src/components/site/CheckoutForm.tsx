@@ -488,6 +488,10 @@ export function CheckoutForm() {
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // With Bank Transfer selected, the details are collected in the bank panel and it
+    // submits itself. Letting the outer form through here would start a card payment
+    // for a shopper who never chose a card.
+    if (payMethodRef.current === "bank-transfer") return;
     if (!validateAll()) return;
     void startPayment();
   };
