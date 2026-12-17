@@ -10,23 +10,44 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as CompareRouteImport } from './routes/compare'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SurveyRouteImport } from './routes/survey'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAccessoriesRouteImport } from './routes/admin/accessories'
+import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
+import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
+import { Route as AdminProductsRouteImport } from './routes/admin/products'
+import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as BrandsIndexRouteImport } from './routes/brands/index'
 import { Route as BrandsSlugRouteImport } from './routes/brands/$slug'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
+import { Route as ApiAdminAccessoriesRouteImport } from './routes/api/admin/accessories'
+import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
+import { Route as ApiAdminMeRouteImport } from './routes/api/admin/me'
+import { Route as ApiAdminOrdersRouteImport } from './routes/api/admin/orders'
+import { Route as ApiAdminProductsRouteImport } from './routes/api/admin/products'
+import { Route as ApiAdminUsersRouteImport } from './routes/api/admin/users'
+import { Route as ApiCheckoutBankTransferRouteImport } from './routes/api/checkout/bank-transfer'
 import { Route as ApiCheckoutConfigRouteImport } from './routes/api/checkout/config'
+import { Route as ApiAdminOrdersIdRouteImport } from './routes/api/admin/orders.$id'
+import { Route as ApiAdminUsersIdRouteImport } from './routes/api/admin/users.$id'
 import { Route as ApiCheckoutPaypalCaptureRouteImport } from './routes/api/checkout/paypal/capture'
 import { Route as ApiCheckoutPaypalCreateRouteImport } from './routes/api/checkout/paypal/create'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CheckoutRoute = CheckoutRouteImport.update({
@@ -54,6 +75,36 @@ const SurveyRoute = SurveyRouteImport.update({
   path: '/survey',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAccessoriesRoute = AdminAccessoriesRouteImport.update({
+  id: '/accessories',
+  path: '/accessories',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDashboardRoute = AdminDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsRoute = AdminProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
   id: '/blog/',
   path: '/blog/',
@@ -79,10 +130,55 @@ const ProductsSlugRoute = ProductsSlugRouteImport.update({
   path: '/products/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminAccessoriesRoute = ApiAdminAccessoriesRouteImport.update({
+  id: '/api/admin/accessories',
+  path: '/api/admin/accessories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminLoginRoute = ApiAdminLoginRouteImport.update({
+  id: '/api/admin/login',
+  path: '/api/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminMeRoute = ApiAdminMeRouteImport.update({
+  id: '/api/admin/me',
+  path: '/api/admin/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminOrdersRoute = ApiAdminOrdersRouteImport.update({
+  id: '/api/admin/orders',
+  path: '/api/admin/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminProductsRoute = ApiAdminProductsRouteImport.update({
+  id: '/api/admin/products',
+  path: '/api/admin/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminUsersRoute = ApiAdminUsersRouteImport.update({
+  id: '/api/admin/users',
+  path: '/api/admin/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCheckoutBankTransferRoute = ApiCheckoutBankTransferRouteImport.update({
+  id: '/api/checkout/bank-transfer',
+  path: '/api/checkout/bank-transfer',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCheckoutConfigRoute = ApiCheckoutConfigRouteImport.update({
   id: '/api/checkout/config',
   path: '/api/checkout/config',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminOrdersIdRoute = ApiAdminOrdersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiAdminOrdersRoute,
+} as any)
+const ApiAdminUsersIdRoute = ApiAdminUsersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiAdminUsersRoute,
 } as any)
 const ApiCheckoutPaypalCaptureRoute =
   ApiCheckoutPaypalCaptureRouteImport.update({
@@ -98,17 +194,33 @@ const ApiCheckoutPaypalCreateRoute = ApiCheckoutPaypalCreateRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
+  '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/products': typeof AdminProductsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/brands/$slug': typeof BrandsSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
+  '/api/admin/accessories': typeof ApiAdminAccessoriesRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/me': typeof ApiAdminMeRoute
+  '/api/admin/orders': typeof ApiAdminOrdersRouteWithChildren
+  '/api/admin/products': typeof ApiAdminProductsRoute
+  '/api/admin/users': typeof ApiAdminUsersRouteWithChildren
+  '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/admin/orders/$id': typeof ApiAdminOrdersIdRoute
+  '/api/admin/users/$id': typeof ApiAdminUsersIdRoute
   '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
   '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
@@ -119,29 +231,60 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
+  '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/products': typeof AdminProductsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/brands/$slug': typeof BrandsSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
+  '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/brands': typeof BrandsIndexRoute
+  '/api/admin/accessories': typeof ApiAdminAccessoriesRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/me': typeof ApiAdminMeRoute
+  '/api/admin/orders': typeof ApiAdminOrdersRouteWithChildren
+  '/api/admin/products': typeof ApiAdminProductsRoute
+  '/api/admin/users': typeof ApiAdminUsersRouteWithChildren
+  '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/admin/orders/$id': typeof ApiAdminOrdersIdRoute
+  '/api/admin/users/$id': typeof ApiAdminUsersIdRoute
   '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
   '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
   '/checkout': typeof CheckoutRoute
   '/compare': typeof CompareRoute
   '/contact': typeof ContactRoute
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
+  '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/dashboard': typeof AdminDashboardRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/products': typeof AdminProductsRoute
+  '/admin/users': typeof AdminUsersRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/brands/$slug': typeof BrandsSlugRoute
   '/products/$slug': typeof ProductsSlugRoute
+  '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
+  '/api/admin/accessories': typeof ApiAdminAccessoriesRoute
+  '/api/admin/login': typeof ApiAdminLoginRoute
+  '/api/admin/me': typeof ApiAdminMeRoute
+  '/api/admin/orders': typeof ApiAdminOrdersRouteWithChildren
+  '/api/admin/products': typeof ApiAdminProductsRoute
+  '/api/admin/users': typeof ApiAdminUsersRouteWithChildren
+  '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
+  '/api/admin/orders/$id': typeof ApiAdminOrdersIdRoute
+  '/api/admin/users/$id': typeof ApiAdminUsersIdRoute
   '/api/checkout/paypal/capture': typeof ApiCheckoutPaypalCaptureRoute
   '/api/checkout/paypal/create': typeof ApiCheckoutPaypalCreateRoute
 }
@@ -149,17 +292,33 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/admin'
     | '/checkout'
     | '/compare'
     | '/contact'
     | '/shop'
     | '/survey'
+    | '/admin/accessories'
+    | '/admin/dashboard'
+    | '/admin/orders'
+    | '/admin/products'
+    | '/admin/users'
     | '/blog/$slug'
     | '/brands/$slug'
     | '/products/$slug'
+    | '/admin/'
     | '/blog/'
     | '/brands/'
+    | '/api/admin/accessories'
+    | '/api/admin/login'
+    | '/api/admin/me'
+    | '/api/admin/orders'
+    | '/api/admin/products'
+    | '/api/admin/users'
+    | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
+    | '/api/admin/orders/$id'
+    | '/api/admin/users/$id'
     | '/api/checkout/paypal/capture'
     | '/api/checkout/paypal/create'
   fileRoutesByTo: FileRoutesByTo
@@ -170,34 +329,66 @@ export interface FileRouteTypes {
     | '/contact'
     | '/shop'
     | '/survey'
+    | '/admin/accessories'
+    | '/admin/dashboard'
+    | '/admin/orders'
+    | '/admin/products'
+    | '/admin/users'
     | '/blog/$slug'
     | '/brands/$slug'
     | '/products/$slug'
+    | '/admin'
     | '/blog'
     | '/brands'
+    | '/api/admin/accessories'
+    | '/api/admin/login'
+    | '/api/admin/me'
+    | '/api/admin/orders'
+    | '/api/admin/products'
+    | '/api/admin/users'
+    | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
+    | '/api/admin/orders/$id'
+    | '/api/admin/users/$id'
     | '/api/checkout/paypal/capture'
     | '/api/checkout/paypal/create'
   id:
     | '__root__'
     | '/'
+    | '/admin'
     | '/checkout'
     | '/compare'
     | '/contact'
     | '/shop'
     | '/survey'
+    | '/admin/accessories'
+    | '/admin/dashboard'
+    | '/admin/orders'
+    | '/admin/products'
+    | '/admin/users'
     | '/blog/$slug'
     | '/brands/$slug'
     | '/products/$slug'
+    | '/admin/'
     | '/blog/'
     | '/brands/'
+    | '/api/admin/accessories'
+    | '/api/admin/login'
+    | '/api/admin/me'
+    | '/api/admin/orders'
+    | '/api/admin/products'
+    | '/api/admin/users'
+    | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
+    | '/api/admin/orders/$id'
+    | '/api/admin/users/$id'
     | '/api/checkout/paypal/capture'
     | '/api/checkout/paypal/create'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRouteWithChildren
   CheckoutRoute: typeof CheckoutRoute
   CompareRoute: typeof CompareRoute
   ContactRoute: typeof ContactRoute
@@ -208,6 +399,13 @@ export interface RootRouteChildren {
   ProductsSlugRoute: typeof ProductsSlugRoute
   BlogIndexRoute: typeof BlogIndexRoute
   BrandsIndexRoute: typeof BrandsIndexRoute
+  ApiAdminAccessoriesRoute: typeof ApiAdminAccessoriesRoute
+  ApiAdminLoginRoute: typeof ApiAdminLoginRoute
+  ApiAdminMeRoute: typeof ApiAdminMeRoute
+  ApiAdminOrdersRoute: typeof ApiAdminOrdersRouteWithChildren
+  ApiAdminProductsRoute: typeof ApiAdminProductsRoute
+  ApiAdminUsersRoute: typeof ApiAdminUsersRouteWithChildren
+  ApiCheckoutBankTransferRoute: typeof ApiCheckoutBankTransferRoute
   ApiCheckoutConfigRoute: typeof ApiCheckoutConfigRoute
   ApiCheckoutPaypalCaptureRoute: typeof ApiCheckoutPaypalCaptureRoute
   ApiCheckoutPaypalCreateRoute: typeof ApiCheckoutPaypalCreateRoute
@@ -220,6 +418,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/checkout': {
@@ -257,6 +462,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SurveyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/accessories': {
+      id: '/admin/accessories'
+      path: '/accessories'
+      fullPath: '/admin/accessories'
+      preLoaderRoute: typeof AdminAccessoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dashboard': {
+      id: '/admin/dashboard'
+      path: '/dashboard'
+      fullPath: '/admin/dashboard'
+      preLoaderRoute: typeof AdminDashboardRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products': {
+      id: '/admin/products'
+      path: '/products'
+      fullPath: '/admin/products'
+      preLoaderRoute: typeof AdminProductsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/blog/': {
       id: '/blog/'
       path: '/blog'
@@ -292,12 +539,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/accessories': {
+      id: '/api/admin/accessories'
+      path: '/api/admin/accessories'
+      fullPath: '/api/admin/accessories'
+      preLoaderRoute: typeof ApiAdminAccessoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/login': {
+      id: '/api/admin/login'
+      path: '/api/admin/login'
+      fullPath: '/api/admin/login'
+      preLoaderRoute: typeof ApiAdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/me': {
+      id: '/api/admin/me'
+      path: '/api/admin/me'
+      fullPath: '/api/admin/me'
+      preLoaderRoute: typeof ApiAdminMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/orders': {
+      id: '/api/admin/orders'
+      path: '/api/admin/orders'
+      fullPath: '/api/admin/orders'
+      preLoaderRoute: typeof ApiAdminOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/products': {
+      id: '/api/admin/products'
+      path: '/api/admin/products'
+      fullPath: '/api/admin/products'
+      preLoaderRoute: typeof ApiAdminProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/users': {
+      id: '/api/admin/users'
+      path: '/api/admin/users'
+      fullPath: '/api/admin/users'
+      preLoaderRoute: typeof ApiAdminUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/checkout/bank-transfer': {
+      id: '/api/checkout/bank-transfer'
+      path: '/api/checkout/bank-transfer'
+      fullPath: '/api/checkout/bank-transfer'
+      preLoaderRoute: typeof ApiCheckoutBankTransferRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/checkout/config': {
       id: '/api/checkout/config'
       path: '/api/checkout/config'
       fullPath: '/api/checkout/config'
       preLoaderRoute: typeof ApiCheckoutConfigRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/orders/$id': {
+      id: '/api/admin/orders/$id'
+      path: '/$id'
+      fullPath: '/api/admin/orders/$id'
+      preLoaderRoute: typeof ApiAdminOrdersIdRouteImport
+      parentRoute: typeof ApiAdminOrdersRoute
+    }
+    '/api/admin/users/$id': {
+      id: '/api/admin/users/$id'
+      path: '/$id'
+      fullPath: '/api/admin/users/$id'
+      preLoaderRoute: typeof ApiAdminUsersIdRouteImport
+      parentRoute: typeof ApiAdminUsersRoute
     }
     '/api/checkout/paypal/capture': {
       id: '/api/checkout/paypal/capture'
@@ -316,8 +626,53 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminAccessoriesRoute: typeof AdminAccessoriesRoute
+  AdminDashboardRoute: typeof AdminDashboardRoute
+  AdminOrdersRoute: typeof AdminOrdersRoute
+  AdminProductsRoute: typeof AdminProductsRoute
+  AdminUsersRoute: typeof AdminUsersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAccessoriesRoute: AdminAccessoriesRoute,
+  AdminDashboardRoute: AdminDashboardRoute,
+  AdminOrdersRoute: AdminOrdersRoute,
+  AdminProductsRoute: AdminProductsRoute,
+  AdminUsersRoute: AdminUsersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
+interface ApiAdminOrdersRouteChildren {
+  ApiAdminOrdersIdRoute: typeof ApiAdminOrdersIdRoute
+}
+
+const ApiAdminOrdersRouteChildren: ApiAdminOrdersRouteChildren = {
+  ApiAdminOrdersIdRoute: ApiAdminOrdersIdRoute,
+}
+
+const ApiAdminOrdersRouteWithChildren = ApiAdminOrdersRoute._addFileChildren(
+  ApiAdminOrdersRouteChildren,
+)
+
+interface ApiAdminUsersRouteChildren {
+  ApiAdminUsersIdRoute: typeof ApiAdminUsersIdRoute
+}
+
+const ApiAdminUsersRouteChildren: ApiAdminUsersRouteChildren = {
+  ApiAdminUsersIdRoute: ApiAdminUsersIdRoute,
+}
+
+const ApiAdminUsersRouteWithChildren = ApiAdminUsersRoute._addFileChildren(
+  ApiAdminUsersRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRouteWithChildren,
   CheckoutRoute: CheckoutRoute,
   CompareRoute: CompareRoute,
   ContactRoute: ContactRoute,
@@ -328,6 +683,13 @@ const rootRouteChildren: RootRouteChildren = {
   ProductsSlugRoute: ProductsSlugRoute,
   BlogIndexRoute: BlogIndexRoute,
   BrandsIndexRoute: BrandsIndexRoute,
+  ApiAdminAccessoriesRoute: ApiAdminAccessoriesRoute,
+  ApiAdminLoginRoute: ApiAdminLoginRoute,
+  ApiAdminMeRoute: ApiAdminMeRoute,
+  ApiAdminOrdersRoute: ApiAdminOrdersRouteWithChildren,
+  ApiAdminProductsRoute: ApiAdminProductsRoute,
+  ApiAdminUsersRoute: ApiAdminUsersRouteWithChildren,
+  ApiCheckoutBankTransferRoute: ApiCheckoutBankTransferRoute,
   ApiCheckoutConfigRoute: ApiCheckoutConfigRoute,
   ApiCheckoutPaypalCaptureRoute: ApiCheckoutPaypalCaptureRoute,
   ApiCheckoutPaypalCreateRoute: ApiCheckoutPaypalCreateRoute,

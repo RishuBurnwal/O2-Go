@@ -52,7 +52,19 @@ const fillCheckoutForm = () => {
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(async () => {
-  fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ demo: true, clientId: null }) }));
+  fetchMock = vi.fn(async (url: string, init?: { body?: string }) => {
+    if (String(url).includes("/api/checkout/bank-transfer")) {
+      let reference = "O2G-2026-BANK01";
+      try {
+        const body = JSON.parse(init?.body ?? "{}") as { reference?: string };
+        if (body.reference) reference = body.reference;
+      } catch {
+        /* fall back to static reference */
+      }
+      return { ok: true, json: async () => ({ status: "pending", reference }) };
+    }
+    return { ok: true, json: async () => ({ demo: true, clientId: null }) };
+  });
   vi.stubGlobal("fetch", fetchMock);
   // Await the async checkout-config effect so it settles inside act().
   await act(async () => {
@@ -71,7 +83,7 @@ beforeEach(async () => {
 });
 
 describe("bank transfer checkout", () => {
-  it("shows only a Proceed order button, then confirms with bank details", () => {
+  it("shows only a Proceed order button, then confirms with bank details", async () => {
     fillCheckoutForm();
     click("pay-bank-transfer");
 
@@ -79,8 +91,13 @@ describe("bank transfer checkout", () => {
     expect(screen.queryByText(/transfer to this account/i)).toBeNull();
     expect(screen.queryByLabelText(/transfer screenshot/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /proceed order/i }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /proceed order/i }));
+    });
 
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes("/api/checkout/bank-transfer")),
+    ).toBe(true);
     expect(screen.getByText(/your order is confirmed/i)).toBeTruthy();
     expect(screen.getByText("Jane Doe")).toBeTruthy();
     expect(screen.getByText("12 Main St")).toBeTruthy();

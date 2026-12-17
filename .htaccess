@@ -32,10 +32,13 @@ DirectoryIndex index.html
   RewriteBase /
 
   # Source, tooling, build output and VCS directories: never serve.
-  RewriteRule ^(src|public|node_modules|dist|logs|\.tanstack|\.output|\.nitro|\.vinxi|\.builds|\.freebuff|\.vscode|\.github)(/|$) - [F,L]
+  RewriteRule ^(src|public|node_modules|dist|logs|scripts|data|\.tanstack|\.output|\.nitro|\.vinxi|\.builds|\.freebuff|\.vscode|\.github)(/|$) - [F,L]
 
   # Root-level project/config files: never serve.
   RewriteRule ^(package\.json|package-lock\.json|bun\.lock|bun\.lockb|bunfig\.toml|tsconfig\.json|vite\.config\.ts|vite\.config\.js|vitest\.config\.ts|vitest\.config\.js|eslint\.config\.js|eslint\.config\.ts|components\.json|gallery-manifest\.json|image-sources\.json|OCS-Products-All\.csv|AGENTS\.md|README\.md|DO_NOT_UPLOAD_HERE)$ - [F,L]
+
+  # SQLite database files: never serve.
+  RewriteRule \.(sqlite|sqlite3|sqlite-journal|sqlite-wal|sqlite-shm)$ - [F,L]
 
   # Real built files are served as-is.
   RewriteCond %{REQUEST_FILENAME} -f

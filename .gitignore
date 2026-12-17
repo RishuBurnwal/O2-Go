@@ -30,6 +30,13 @@ dist-ssr
 .cloud-attachments
 graphify-out
 
+# Local SQLite database (admin panel data, not deployed yet)
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+
 # Local scrape + import helpers (not part of the site)
 main.py
 portable-oxygen-concentrator.csv

@@ -48,6 +48,10 @@ export type CheckoutRx = { acknowledged: boolean; sendLater: boolean; fileName?:
 
 export type CheckoutPayload = {
   sessionId: string;
+  /** Client-generated order reference shown on the confirmation screen. */
+  reference?: string;
+  /** Shopper's chosen payment method id (e.g. "bank-transfer", "card-credit"). */
+  paymentMethod?: string;
   lines: CheckoutLineInput[];
   contact: CheckoutContact;
   shipping: CheckoutShipping;
@@ -313,11 +317,16 @@ export function buildOrder(raw: unknown): BuildResult {
   const rx: CheckoutRx = { acknowledged, sendLater };
   if (fileName) rx.fileName = fileName;
 
+  const suppliedReference = str(input["reference"]).trim();
+  const reference = /^O2G-\d{4}-[A-Z0-9]{6}$/.test(suppliedReference)
+    ? suppliedReference
+    : newReference();
+
   return {
     ok: true,
     order: {
       sessionId,
-      reference: newReference(),
+      reference,
       lines,
       totals,
       contact,

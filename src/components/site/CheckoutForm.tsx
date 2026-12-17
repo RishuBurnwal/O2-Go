@@ -333,6 +333,8 @@ export function CheckoutForm() {
 
   const buildPayload = (source: Fields): CheckoutPayload => ({
     sessionId: sessionIdRef.current,
+    reference: orderRef.current,
+    paymentMethod: payMethodRef.current,
     lines: buildPayloadLines(),
     contact: {
       email: source.email.trim(),
@@ -446,6 +448,32 @@ export function CheckoutForm() {
     if (!res.ok || data.status !== "COMPLETED")
       throw new Error(data.message ?? "We could not complete the payment.");
     return data.amount?.value ?? "";
+  };
+
+  const runBankTransfer = async (payload: CheckoutPayload): Promise<void> => {
+    const res = await fetch("/api/checkout/bank-transfer", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as { reference?: string; message?: string };
+    if (!res.ok || !data.reference)
+      throw new Error(data.message ?? "Could not place the order.");
+  };
+
+  const startBankTransfer = async () => {
+    setStatus("submitting");
+    setServerError("");
+    setSummaryVisible(false);
+    try {
+      await runBankTransfer(buildPayload(fieldsRef.current));
+      completeSuccess(orderRef.current, "Bank Transfer", true);
+    } catch (error) {
+      setStatus("error");
+      setServerError(
+        error instanceof Error ? error.message : "Something went wrong. Please retry.",
+      );
+    }
   };
 
   const startPayment = async () => {
@@ -1364,7 +1392,7 @@ export function CheckoutForm() {
             <BankTransferPanel
               onProceed={() => {
                 if (!validateAll()) return;
-                completeSuccess(orderRef.current, "Bank Transfer", true);
+                void startBankTransfer();
               }}
             />
           ) : configLoading ? (

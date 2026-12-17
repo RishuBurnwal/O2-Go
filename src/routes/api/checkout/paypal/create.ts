@@ -7,12 +7,21 @@ import {
   newDemoOrderId,
   paypalBase,
 } from "@/lib/checkout.server";
+import { recordOrder } from "@/lib/orders.server";
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
+
+const paymentMethodFrom = (raw: unknown): string => {
+  const value =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)["paymentMethod"]
+      : undefined;
+  return typeof value === "string" && value.trim() ? value.trim() : "card-credit";
+};
 
 const formatCents = (cents: number): string => (cents / 100).toFixed(2);
 
@@ -46,11 +55,14 @@ export const Route = createFileRoute("/api/checkout/paypal/create")({
         const { order } = result;
         const { lines } = order;
         const amount = { currency: "USD", value: formatCents(order.totals.totalCents) };
+        const paymentMethod = paymentMethodFrom(raw);
 
         if (isDemoMode()) {
+          const orderId = newDemoOrderId();
+          recordOrder(order, { paymentMethod, paymentStatus: "pending", paymentOrderId: orderId });
           return jsonResponse({
             demo: true,
-            orderId: newDemoOrderId(),
+            orderId,
             amount,
             status: "CREATED",
             reference: order.reference,
@@ -105,6 +117,11 @@ export const Route = createFileRoute("/api/checkout/paypal/create")({
           if (!data.id) {
             return jsonResponse({ error: "Server", message: "Could not create order." }, 500);
           }
+          recordOrder(order, {
+            paymentMethod,
+            paymentStatus: "pending",
+            paymentOrderId: data.id,
+          });
           return jsonResponse({
             demo: false,
             orderId: data.id,
