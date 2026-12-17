@@ -1,0 +1,46 @@
+# =====================================================================
+# O2 Go — static build served from a Git checkout
+# (Apache / LiteSpeed shared hosting, e.g. Hostinger)
+#
+# The repository lives in the web root, so only the built site
+# (index.html + assets/ + images/ + favicon.svg + robots.txt) may be
+# served. Source, config, build leftovers and VCS data are denied, then
+# unknown paths fall back to index.html for the client-side router.
+#
+# Build:  STATIC_HOST=1 bun run build
+# Deploy: copy dist/client/* to the web root, _shell.html -> index.html
+# =====================================================================
+
+Options -Indexes
+DirectoryIndex index.html
+
+# Never serve dotfiles (.git, .env, .builds, .tanstack, ...).
+<IfModule mod_authz_core.c>
+  <FilesMatch "^\.">
+    Require all denied
+  </FilesMatch>
+</IfModule>
+<IfModule !mod_authz_core.c>
+  <FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Source, tooling, build output and VCS directories: never serve.
+  RewriteRule ^(src|public|node_modules|dist|logs|\.tanstack|\.output|\.nitro|\.vinxi|\.builds|\.freebuff|\.vscode|\.github)(/|$) - [F,L]
+
+  # Root-level project/config files: never serve.
+  RewriteRule ^(package\.json|package-lock\.json|bun\.lock|bun\.lockb|bunfig\.toml|tsconfig\.json|vite\.config\.ts|vite\.config\.js|vitest\.config\.ts|vitest\.config\.js|eslint\.config\.js|eslint\.config\.ts|components\.json|gallery-manifest\.json|image-sources\.json|OCS-Products-All\.csv|AGENTS\.md|README\.md|DO_NOT_UPLOAD_HERE)$ - [F,L]
+
+  # Real built files are served as-is.
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule ^ - [L]
+
+  # Everything else is a client route.
+  RewriteRule ^ index.html [L]
+</IfModule>
