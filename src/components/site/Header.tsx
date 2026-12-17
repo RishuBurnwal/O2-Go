@@ -68,16 +68,18 @@ export function Header() {
         </div>
       </div>
       <div className="container-x flex h-[72px] items-center justify-between gap-4">
-        <button
-          className="lg:hidden"
-          aria-label="Open menu"
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          onClick={() => setOpen(true)}
-        >
-          <Menu className="size-6 text-navy" />
-        </button>
-        <Logo />
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            className="lg:hidden"
+            aria-label="Open menu"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            onClick={() => setOpen(true)}
+          >
+            <Menu className="size-6 shrink-0 text-navy" />
+          </button>
+          <Logo />
+        </div>
         <nav className="hidden items-center gap-1 lg:flex">
           {nav.map((n) => (
             <div key={n.label} className="group relative">
