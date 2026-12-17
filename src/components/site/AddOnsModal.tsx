@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { Check, PackagePlus, ShoppingBag, X } from "lucide-react";
 import { attachmentOptions, money } from "@/lib/catalog";
 import { useCart } from "./cart";
@@ -6,7 +7,8 @@ import { cn } from "@/lib/utils";
 import { useDialogA11y } from "./useDialogA11y";
 
 export function AddOnsModal() {
-  const { addonsOpen, closeAddons, openCart, addAccessory, cartSlugs } = useCart();
+  const { addonsOpen, closeAddons, addAccessory, cartSlugs } = useCart();
+  const navigate = useNavigate();
   const [picked, setPicked] = useState<string[]>([]);
   const dialogRef = useDialogA11y(addonsOpen, closeAddons);
   // Only treat a backdrop click as "close" when the press BEGAN on the backdrop.
@@ -30,11 +32,14 @@ export function AddOnsModal() {
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
-  const finish = (addPicked: boolean) => {
-    if (addPicked) pickedOptions.forEach(addAccessory);
+  // Whichever button closes the dialog, anything the shopper ticked is added
+  // first — leaving via "Continue shopping" must not drop the selected extras.
+  // The main button goes straight to checkout (the cart drawer is skipped).
+  const finish = (destination: "checkout" | "shopping") => {
+    pickedOptions.forEach(addAccessory);
     setPicked([]);
     closeAddons();
-    openCart();
+    if (destination === "checkout") navigate({ to: "/checkout" });
   };
 
   return (
@@ -145,13 +150,13 @@ export function AddOnsModal() {
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <button
-              onClick={() => finish(false)}
+              onClick={() => finish("shopping")}
               className="order-2 h-11 shrink-0 rounded-xl px-3 font-semibold text-muted-foreground hover:text-navy sm:order-1"
             >
               Continue shopping
             </button>
             <button
-              onClick={() => finish(pickedOptions.length > 0)}
+              onClick={() => finish("checkout")}
               className="order-1 flex h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90 sm:order-2 sm:px-6"
             >
               <ShoppingBag className="size-4 shrink-0" />

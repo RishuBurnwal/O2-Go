@@ -27,7 +27,7 @@ import { newReference, type CheckoutLineInput, type CheckoutPayload } from "@/li
 import { US_STATES, isUSStateAbbr, stateLabel } from "@/lib/us-states";
 import { useCart, type LocationType } from "./cart";
 import { DateField } from "./DateField";
-import { BankTransferPanel } from "./BankTransferPanel";
+import { BankAccountDetails, BankTransferPanel } from "./BankTransferPanel";
 import { cn } from "@/lib/utils";
 
 const LOCATION_TYPES: LocationType[] = ["House", "Apartment", "Business", "Hospital"];
@@ -708,32 +708,41 @@ export function CheckoutForm() {
             </div>
           </dl>
 
-          <div className="mt-5 rounded-xl border border-primary/20 bg-sky p-4 text-sm text-navy">
-            <p className="flex items-start gap-2 font-semibold">
-              <PackageCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-              Prescription next steps
-            </p>
-            <p className="mt-1 text-muted-foreground">
-              {order.rxFileName
-                ? `We received your prescription file (${order.rxFileName}). Our team verifies most prescriptions within 1–2 business days.`
-                : "Send your prescription by email or have your doctor fax it. We verify most prescriptions within 1–2 business days. Shipping begins right after."}
-            </p>
-          </div>
+          {!order.bankTransfer && (
+            <div className="mt-5 rounded-xl border border-primary/20 bg-sky p-4 text-sm text-navy">
+              <p className="flex items-start gap-2 font-semibold">
+                <PackageCheck className="mt-0.5 size-4 shrink-0 text-primary" />
+                Prescription next steps
+              </p>
+              <p className="mt-1 text-muted-foreground">
+                {order.rxFileName
+                  ? `We received your prescription file (${order.rxFileName}). Our team verifies most prescriptions within 1–2 business days.`
+                  : "Send your prescription by email or have your doctor fax it. We verify most prescriptions within 1–2 business days. Shipping begins right after."}
+              </p>
+            </div>
+          )}
 
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              to="/shop"
-              className="inline-flex h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
-            >
-              Continue shopping
-            </Link>
-            <a
-              href={store.phoneHref}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-primary/25 px-5 font-semibold text-primary hover:border-primary"
-            >
-              <Phone className="size-4" /> Call {store.phone}
-            </a>
-          </div>
+          {/* Bank transfer: thank you → order details above → account details last. */}
+          {order.bankTransfer && (
+            <BankAccountDetails orderRef={order.orderId} totalLabel={money(order.total)} />
+          )}
+
+          {!order.bankTransfer && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/shop"
+                className="inline-flex h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground hover:bg-primary/90"
+              >
+                Continue shopping
+              </Link>
+              <a
+                href={store.phoneHref}
+                className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-primary/25 px-5 font-semibold text-primary hover:border-primary"
+              >
+                <Phone className="size-4" /> Call {store.phone}
+              </a>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -853,12 +862,6 @@ export function CheckoutForm() {
                 Portable oxygen concentrators are prescription (Rx-only) medical devices in the USA.
               </p>
             </div>
-            <a
-              href={`mailto:${store.email}?subject=${encodeURIComponent("Prescription help — O2 Go")}`}
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border-2 border-primary/25 px-3 text-sm font-semibold text-primary hover:border-primary"
-            >
-              <HelpCircle className="size-4" /> Need help?
-            </a>
           </div>
           <p className="mt-2 rounded-xl bg-canvas p-3 text-xs text-muted-foreground">
             Contact us directly — <span className="font-semibold text-navy">{store.name}</span> ·{" "}
@@ -905,7 +908,7 @@ export function CheckoutForm() {
             <legend className="text-sm font-semibold text-navy">
               How will you send your prescription?
             </legend>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <label
                 htmlFor="co-rx-now"
                 className={cn(
@@ -958,6 +961,12 @@ export function CheckoutForm() {
                 />
                 Send it later
               </label>
+              <a
+                href={`mailto:${store.email}?subject=${encodeURIComponent("Prescription help — O2 Go")}`}
+                className="inline-flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border-2 border-primary/25 px-3 text-sm font-semibold text-primary hover:border-primary"
+              >
+                <HelpCircle className="size-4" /> Need help?
+              </a>
             </div>
           </fieldset>
 
@@ -1353,12 +1362,10 @@ export function CheckoutForm() {
 
           {payMethod === "bank-transfer" ? (
             <BankTransferPanel
-              orderRef={orderRef.current}
-              totalLabel={money(grandTotal)}
-              validate={validateAll}
-              onSubmitted={(payerName) =>
-                completeSuccess(orderRef.current, `Bank transfer — ${payerName}`, true)
-              }
+              onProceed={() => {
+                if (!validateAll()) return;
+                completeSuccess(orderRef.current, "Bank Transfer", true);
+              }}
             />
           ) : configLoading ? (
             <button

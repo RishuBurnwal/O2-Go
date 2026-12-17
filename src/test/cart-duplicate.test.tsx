@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { act, render, screen } from "@testing-library/react";
-import { describe, expect, it, beforeEach } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, beforeEach, vi } from "vitest";
+
+const navigateMock = vi.fn();
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigateMock,
+}));
 
 import { AddOnsModal } from "@/components/site/AddOnsModal";
 import { CartProvider, useCart } from "@/components/site/cart";
@@ -117,5 +122,30 @@ describe("re-adding a product already in the cart", () => {
 
     expect(api.dupPrompt).toBeNull();
     expect(api.isOpen).toBe(true);
+  });
+
+  it("keeps ticked attachments when leaving the dialog via Continue shopping", () => {
+    act(() => {
+      api.addProduct(product);
+    });
+
+    const option = screen.getAllByRole("button", { pressed: false })[0];
+    if (!option) throw new Error("no attachment option rendered");
+    fireEvent.click(option);
+    fireEvent.click(screen.getByRole("button", { name: "Continue shopping" }));
+
+    expect(api.lines.some((l) => l.kind === "accessory")).toBe(true);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("goes straight to checkout (not the cart) from the main button", () => {
+    act(() => {
+      api.addProduct(product);
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /proceed to checkout|continue without/i }));
+
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/checkout" });
+    expect(api.isOpen).toBe(false);
   });
 });

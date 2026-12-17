@@ -36,13 +36,6 @@ const click = (id: string) => {
   fireEvent.click(el);
 };
 
-const uploadReceipt = () => {
-  const file = new File(["receipt"], "receipt.png", { type: "image/png" });
-  const fileInput = document.getElementById("bt-file");
-  if (!fileInput) throw new Error("missing #bt-file");
-  fireEvent.change(fileInput, { target: { files: [file] } });
-};
-
 /** Fill every field the checkout form validates, using "send Rx later". */
 const fillCheckoutForm = () => {
   setValue("co-email", "jane@example.com");
@@ -78,29 +71,33 @@ beforeEach(async () => {
 });
 
 describe("bank transfer checkout", () => {
-  it("shows the order confirmation with name, address and items", () => {
+  it("shows only a Proceed order button, then confirms with bank details", () => {
     fillCheckoutForm();
     click("pay-bank-transfer");
-    setValue("bt-name", "Jane Doe");
-    setValue("bt-ref", "TXN-12345");
-    uploadReceipt();
 
-    fireEvent.click(screen.getByRole("button", { name: /submit transfer details/i }));
+    // The bank panel must not dump account/upload forms into the checkout step.
+    expect(screen.queryByText(/transfer to this account/i)).toBeNull();
+    expect(screen.queryByLabelText(/transfer screenshot/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /proceed order/i }));
 
     expect(screen.getByText(/your order is confirmed/i)).toBeTruthy();
     expect(screen.getByText("Jane Doe")).toBeTruthy();
     expect(screen.getByText("12 Main St")).toBeTruthy();
     expect(screen.getByText("New York, NY 10001")).toBeTruthy();
     expect(screen.getAllByText(product.name).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Bank transfer — Jane Doe/)).toBeTruthy();
+    expect(screen.getByText("Bank Transfer")).toBeTruthy();
+    // Account details appear on the confirmation, not before it.
+    expect(screen.getByText(/bank transfer details/i)).toBeTruthy();
+    expect(screen.getByText(/your order id:/i)).toBeTruthy();
     // The confirmation replaces the form; it must not fall back to the empty cart.
     expect(screen.queryByText("Your cart is empty")).toBeNull();
     expect(api.count).toBe(0);
   });
 
-  it("blocks submission while the form is incomplete", () => {
+  it("blocks submission while the checkout form is incomplete", () => {
     click("pay-bank-transfer");
-    fireEvent.click(screen.getByRole("button", { name: /submit transfer details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed order/i }));
 
     expect(screen.queryByText(/your order is confirmed/i)).toBeNull();
     expect(screen.getByText(/please review the highlighted fields/i)).toBeTruthy();
@@ -120,19 +117,5 @@ describe("bank transfer checkout", () => {
     );
     expect(startedCard).toBe(false);
     expect(screen.queryByText(/your order is confirmed/i)).toBeNull();
-  });
-
-  it("submits the transfer details when Enter is pressed in a bank field", () => {
-    fillCheckoutForm();
-    click("pay-bank-transfer");
-    setValue("bt-name", "Jane Doe");
-    setValue("bt-ref", "TXN-12345");
-    uploadReceipt();
-
-    const nameInput = document.getElementById("bt-name");
-    if (!nameInput) throw new Error("missing #bt-name");
-    fireEvent.keyDown(nameInput, { key: "Enter" });
-
-    expect(screen.getByText(/your order is confirmed/i)).toBeTruthy();
   });
 });
