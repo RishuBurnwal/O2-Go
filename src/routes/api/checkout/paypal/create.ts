@@ -59,7 +59,11 @@ export const Route = createFileRoute("/api/checkout/paypal/create")({
 
         if (isDemoMode()) {
           const orderId = newDemoOrderId();
-          recordOrder(order, { paymentMethod, paymentStatus: "pending", paymentOrderId: orderId });
+          await recordOrder(order, {
+            paymentMethod,
+            paymentStatus: "pending",
+            paymentOrderId: orderId,
+          });
           return jsonResponse({
             demo: true,
             orderId,
@@ -117,7 +121,7 @@ export const Route = createFileRoute("/api/checkout/paypal/create")({
           if (!data.id) {
             return jsonResponse({ error: "Server", message: "Could not create order." }, 500);
           }
-          recordOrder(order, {
+          await recordOrder(order, {
             paymentMethod,
             paymentStatus: "pending",
             paymentOrderId: data.id,

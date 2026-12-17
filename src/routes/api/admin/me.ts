@@ -7,8 +7,8 @@ export const Route = createFileRoute("/api/admin/me")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        ensureDefaultAdmin();
-        const username = adminUsernameForToken(tokenFromRequest(request));
+        await ensureDefaultAdmin();
+        const username = await adminUsernameForToken(tokenFromRequest(request));
         if (!username) return errorResponse("Please sign in to continue.", 401);
         return jsonResponse({ ok: true, username });
       },

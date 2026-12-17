@@ -12,16 +12,16 @@ export const Route = createFileRoute("/api/admin/accessories")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
-        return jsonResponse({ accessories: listAccessories() });
+        return jsonResponse({ accessories: await listAccessories() });
       },
       POST: async ({ request }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
         const body = await readJson(request);
         try {
-          const accessory = saveAccessory(body as Partial<AccessoryRow> & { id: string });
+          const accessory = await saveAccessory(body as Partial<AccessoryRow> & { id: string });
           return jsonResponse({ accessory }, 201);
         } catch (error) {
           return errorResponse(
@@ -30,11 +30,11 @@ export const Route = createFileRoute("/api/admin/accessories")({
         }
       },
       DELETE: async ({ request }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
         const body = await readJson(request);
         const id = typeof body["id"] === "string" ? body["id"].trim() : "";
-        if (!id || !deleteAccessory(id)) return errorResponse("Accessory not found.", 404);
+        if (!id || !(await deleteAccessory(id))) return errorResponse("Accessory not found.", 404);
         return jsonResponse({ ok: true });
       },
     },

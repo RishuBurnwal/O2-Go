@@ -7,14 +7,14 @@ export const Route = createFileRoute("/api/admin/orders/$id")({
   server: {
     handlers: {
       GET: async ({ request, params }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
-        const order = getOrder(params.id);
+        const order = await getOrder(params.id);
         if (!order) return errorResponse("Order not found.", 404);
         return jsonResponse({ order });
       },
       PATCH: async ({ request, params }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
         const body = await readJson(request);
         const patch: Record<string, unknown> = {};
@@ -23,16 +23,18 @@ export const Route = createFileRoute("/api/admin/orders/$id")({
           patch["status"] = body["status"];
         }
         if (body["notes"] !== undefined) patch["notes"] = String(body["notes"]);
-        if (body["paymentMethod"] !== undefined) patch["paymentMethod"] = String(body["paymentMethod"]);
-        if (body["paymentStatus"] !== undefined) patch["paymentStatus"] = String(body["paymentStatus"]);
-        const order = updateOrder(params.id, patch);
+        if (body["paymentMethod"] !== undefined)
+          patch["paymentMethod"] = String(body["paymentMethod"]);
+        if (body["paymentStatus"] !== undefined)
+          patch["paymentStatus"] = String(body["paymentStatus"]);
+        const order = await updateOrder(params.id, patch);
         if (!order) return errorResponse("Order not found.", 404);
         return jsonResponse({ order });
       },
       DELETE: async ({ request, params }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
-        if (!deleteOrder(params.id)) return errorResponse("Order not found.", 404);
+        if (!(await deleteOrder(params.id))) return errorResponse("Order not found.", 404);
         return jsonResponse({ ok: true });
       },
     },

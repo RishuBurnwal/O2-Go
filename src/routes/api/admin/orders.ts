@@ -7,14 +7,14 @@ export const Route = createFileRoute("/api/admin/orders")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const denied = requireAdmin(request);
+        const denied = await requireAdmin(request);
         if (denied) return denied;
         const url = new URL(request.url);
         const status = url.searchParams.get("status") ?? "all";
         if (status !== "all" && !(ORDER_STATUSES as readonly string[]).includes(status)) {
           return errorResponse("Unknown status filter.");
         }
-        const all = listOrders();
+        const all = await listOrders();
         const counts: Record<string, number> = { all: all.length };
         for (const s of ORDER_STATUSES) counts[s] = 0;
         for (const order of all) {

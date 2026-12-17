@@ -22,9 +22,9 @@ export function tokenFromRequest(request: Request): string {
   return match?.[1] ? decodeURIComponent(match[1]) : "";
 }
 
-export function requireAdmin(request: Request): Response | null {
+export async function requireAdmin(request: Request): Promise<Response | null> {
   const token = tokenFromRequest(request);
-  if (!token || !isAdminToken(token)) {
+  if (!token || !(await isAdminToken(token))) {
     return errorResponse("Please sign in to continue.", 401);
   }
   return null;

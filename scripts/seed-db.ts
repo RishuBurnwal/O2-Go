@@ -10,9 +10,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import {
-  DB_PATH,
+  DB_NAME,
   ensureDefaultAdmin,
-  getDb,
   saveAccessory,
   saveProduct,
   type AccessoryRow,
@@ -348,21 +347,21 @@ function buildAccessories(rows: Record<string, string>[]): AccessoryRow[] {
   return accessories;
 }
 
-const rows = parseCsv(readFileSync(csvPath(), "utf8"));
-const products = buildProducts(rows);
-const accessories = buildAccessories(rows);
+async function main() {
+  const rows = parseCsv(readFileSync(csvPath(), "utf8"));
+  const products = buildProducts(rows);
+  const accessories = buildAccessories(rows);
 
-const conn = getDb();
-conn.exec("BEGIN");
-try {
-  for (const product of products) saveProduct(product);
-  for (const accessory of accessories) saveAccessory(accessory);
-  ensureDefaultAdmin();
-  conn.exec("COMMIT");
-} catch (error) {
-  conn.exec("ROLLBACK");
-  throw error;
+  for (const product of products) await saveProduct(product);
+  for (const accessory of accessories) await saveAccessory(accessory);
+  await ensureDefaultAdmin();
+
+  console.log(`DB ${DB_NAME}`);
+  console.log(`seeded products=${products.length} accessories=${accessories.length} rows=${rows.length}`);
+  process.exit(0);
 }
 
-console.log(`DB_PATH ${DB_PATH}`);
-console.log(`seeded products=${products.length} accessories=${accessories.length} rows=${rows.length}`);
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

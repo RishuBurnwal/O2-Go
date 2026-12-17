@@ -20,11 +20,14 @@ export const Route = createFileRoute("/api/admin/login")({
         if (!username || !password) {
           return errorResponse("Enter your username and password.");
         }
-        ensureDefaultAdmin();
-        if (!verifyAdmin(username, password)) {
+        await ensureDefaultAdmin();
+        if (!(await verifyAdmin(username, password))) {
           return errorResponse("Invalid username or password.", 401);
         }
-        const token = createAdminSession(username);
+        const token = await createAdminSession(username, {
+          ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "",
+          userAgent: request.headers.get("user-agent") ?? "",
+        });
         return new Response(JSON.stringify({ ok: true, username, token }), {
           status: 200,
           headers: {
@@ -35,7 +38,7 @@ export const Route = createFileRoute("/api/admin/login")({
         });
       },
       DELETE: async ({ request }) => {
-        deleteAdminSession(tokenFromRequest(request));
+        await deleteAdminSession(tokenFromRequest(request));
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,
           headers: {

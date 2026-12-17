@@ -1,0 +1,417 @@
+erDiagram
+  accessories {
+    id VARCHAR PK
+    name VARCHAR
+    price DECIMAL
+    image VARCHAR
+    note TEXT
+    is_published TINYINT
+    position INT FK
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  accessory_compatibility {
+    accessory_id VARCHAR PK
+    product_slug VARCHAR PK
+  }
+  admins {
+    username VARCHAR PK
+    password_hash VARCHAR
+    salt VARCHAR
+    role ENUM
+    is_active TINYINT
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  admin_login_attempts {
+    id INT PK
+    username VARCHAR FK
+    ip VARCHAR FK
+    success TINYINT
+    attempted_at DATETIME
+  }
+  admin_sessions {
+    token VARCHAR PK
+    username VARCHAR FK
+    expires_at BIGINT FK
+    ip VARCHAR
+    user_agent VARCHAR
+    created_at DATETIME
+  }
+  attribution_touches {
+    id BIGINT PK
+    lead_id BIGINT FK
+    order_reference VARCHAR FK
+    source_category ENUM FK
+    utm_source VARCHAR
+    utm_medium VARCHAR
+    utm_campaign VARCHAR
+    utm_term VARCHAR
+    utm_content VARCHAR
+    referrer VARCHAR
+    created_at DATETIME
+  }
+  audit_log {
+    id BIGINT PK
+    actor VARCHAR FK
+    action VARCHAR
+    entity VARCHAR FK
+    entity_id VARCHAR
+    before_json LONGTEXT
+    after_json LONGTEXT
+    ip VARCHAR
+    created_at DATETIME FK
+  }
+  brands {
+    id INT PK
+    slug VARCHAR
+    name VARCHAR
+    line VARCHAR
+    about TEXT
+    founded VARCHAR
+    flagship VARCHAR
+    logo VARCHAR
+    position INT
+    is_published TINYINT FK
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  carts {
+    id INT PK
+    token CHAR
+    email VARCHAR
+    status ENUM FK
+    expires_at DATETIME
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  cart_items {
+    id INT PK
+    cart_id INT FK
+    kind ENUM
+    ref VARCHAR
+    name VARCHAR
+    qty INT
+    unit_price_cents INT
+    meta LONGTEXT
+    created_at DATETIME
+  }
+  content_pages {
+    id INT PK
+    slug VARCHAR
+    title VARCHAR
+    body LONGTEXT
+    status ENUM FK
+    seo_title VARCHAR
+    seo_description VARCHAR
+    noindex TINYINT
+    updated_by VARCHAR
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  coupons {
+    id INT PK
+    code VARCHAR
+    kind ENUM
+    value DECIMAL
+    min_subtotal_cents INT
+    max_discount_cents INT
+    starts_at DATETIME
+    ends_at DATETIME
+    usage_limit INT
+    used_count INT
+    is_active TINYINT FK
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  leads {
+    id BIGINT PK
+    name VARCHAR
+    email VARCHAR
+    phone VARCHAR
+    contact_preference VARCHAR
+    topic VARCHAR
+    message TEXT
+    product_slug VARCHAR
+    page_path VARCHAR
+    source VARCHAR FK
+    status ENUM FK
+    assignee VARCHAR
+    next_follow_up_at DATETIME
+    consent_version VARCHAR
+    consent_at DATETIME
+    linked_order_reference VARCHAR
+    created_at DATETIME FK
+    updated_at DATETIME
+  }
+  manual_reconciliations {
+    id BIGINT PK
+    order_id INT FK
+    bank_reference VARCHAR
+    amount_cents INT
+    currency VARCHAR
+    verified_by VARCHAR
+    verified_at DATETIME
+    note VARCHAR
+  }
+  orders {
+    id INT PK
+    reference VARCHAR
+    status VARCHAR FK
+    payment_status VARCHAR FK
+    fulfillment_status VARCHAR FK
+    rx_status VARCHAR FK
+    payment_method VARCHAR
+    payment_order_id VARCHAR
+    payment_capture_id VARCHAR
+    customer_name VARCHAR
+    customer_email VARCHAR FK
+    customer_phone VARCHAR
+    shipping_address LONGTEXT
+    delivery LONGTEXT
+    rx LONGTEXT
+    subtotal_cents INT
+    discount_cents INT
+    shipping_cents INT
+    tax_cents INT
+    total_cents INT
+    coupon_code VARCHAR
+    policy_version VARCHAR
+    source VARCHAR
+    source_detail LONGTEXT
+    notes TEXT
+    created_at DATETIME FK
+    updated_at DATETIME
+  }
+  order_items {
+    id INT PK
+    order_id INT FK
+    kind VARCHAR
+    ref VARCHAR
+    name VARCHAR
+    qty INT
+    unit_price_cents INT
+    line_total_cents INT
+    requires_rx TINYINT
+    meta LONGTEXT
+  }
+  outbox_events {
+    id BIGINT PK
+    dedup_key VARCHAR
+    type VARCHAR
+    payload LONGTEXT
+    status ENUM FK
+    attempts INT
+    next_attempt_at DATETIME
+    last_error VARCHAR
+    created_at DATETIME
+    sent_at DATETIME
+  }
+  payment_events {
+    id BIGINT PK
+    provider VARCHAR FK
+    provider_event_id VARCHAR
+    event_type VARCHAR
+    order_reference VARCHAR FK
+    provider_order_id VARCHAR
+    provider_capture_id VARCHAR FK
+    amount_cents INT
+    currency VARCHAR
+    processing_state ENUM
+    detail LONGTEXT
+    received_at DATETIME
+    processed_at DATETIME
+  }
+  products {
+    slug VARCHAR PK
+    name VARCHAR
+    brand VARCHAR FK
+    type VARCHAR
+    price DECIMAL
+    list_price DECIMAL
+    sale_price DECIMAL
+    price_effective_from DATETIME
+    price_effective_to DATETIME
+    image VARCHAR
+    gallery LONGTEXT
+    tagline VARCHAR
+    short TEXT
+    description TEXT
+    weight DECIMAL
+    settings VARCHAR
+    max_setting INT
+    battery VARCHAR
+    battery_hours DECIMAL
+    warranty VARCHAR
+    noise VARCHAR
+    faa TINYINT
+    sku VARCHAR FK
+    delivery VARCHAR
+    dimensions VARCHAR
+    best_for LONGTEXT
+    included LONGTEXT
+    status ENUM FK
+    requires_rx TINYINT
+    inventory_behavior ENUM
+    stock_status ENUM
+    purchase_limit INT
+    supplier_ref VARCHAR
+    supplier_cost DECIMAL
+    supplier_confirmed_at DATETIME
+    supplier_confirmation_expires_at DATETIME
+    gtin VARCHAR
+    mpn VARCHAR
+    seo_title VARCHAR
+    seo_description VARCHAR
+    canonical_policy VARCHAR
+    index_status ENUM
+    position INT
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  product_variants {
+    id INT PK
+    product_slug VARCHAR FK
+    variant_code VARCHAR
+    label VARCHAR
+    price DECIMAL
+    list_price DECIMAL
+    sku VARCHAR
+    stock_status ENUM
+    is_active TINYINT
+    position INT
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  refunds {
+    id BIGINT PK
+    order_id INT FK
+    amount_cents INT
+    reason VARCHAR
+    provider_refund_id VARCHAR
+    status ENUM
+    created_by VARCHAR
+    created_at DATETIME
+    completed_at DATETIME
+  }
+  reviews {
+    id BIGINT PK
+    product_slug VARCHAR FK
+    author_name VARCHAR
+    rating TINYINT
+    title VARCHAR
+    body TEXT
+    status ENUM FK
+    verified_order_reference VARCHAR
+    created_at DATETIME
+    published_at DATETIME
+  }
+  rma_requests {
+    id BIGINT PK
+    order_id INT FK
+    status ENUM
+    reason VARCHAR
+    decision_reason VARCHAR
+    resolved_by VARCHAR
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  rx_cases {
+    id BIGINT PK
+    order_id INT FK
+    order_item_id INT
+    status ENUM FK
+    reviewer VARCHAR
+    decision_reason VARCHAR
+    submitted_at DATETIME
+    decided_at DATETIME
+    expires_at DATETIME
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  rx_documents {
+    id BIGINT PK
+    rx_case_id BIGINT FK
+    object_key VARCHAR
+    original_name VARCHAR
+    mime_type VARCHAR
+    size_bytes BIGINT
+    checksum_sha256 CHAR
+    scan_status ENUM
+    uploaded_at DATETIME
+    expires_at DATETIME
+  }
+  settings {
+    key VARCHAR PK
+    value LONGTEXT
+    updated_by VARCHAR
+    updated_at DATETIME
+  }
+  shipments {
+    id BIGINT PK
+    order_id INT FK
+    carrier VARCHAR
+    tracking_number VARCHAR
+    supplier_ref VARCHAR
+    status ENUM
+    shipped_at DATETIME
+    delivered_at DATETIME
+    created_by VARCHAR
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  spec_definitions {
+    id INT PK
+    code VARCHAR
+    data_type ENUM
+    label VARCHAR
+    unit VARCHAR
+    group_name VARCHAR
+    display_order INT
+    regular_view TINYINT
+    comparison_direction ENUM
+    categories VARCHAR
+    source_document VARCHAR
+    verified_at DATETIME
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  spec_values {
+    id INT PK
+    product_slug VARCHAR FK
+    spec_code VARCHAR FK
+    value_text VARCHAR
+    value_number DECIMAL
+    value_bool TINYINT
+    conditions VARCHAR
+    reviewer VARCHAR
+    verified_at DATETIME
+    updated_at DATETIME
+  }
+  users {
+    id INT PK
+    name VARCHAR
+    email VARCHAR
+    phone VARCHAR
+    role VARCHAR
+    status VARCHAR FK
+    password_hash VARCHAR
+    email_verified_at DATETIME
+    created_at DATETIME
+    updated_at DATETIME
+  }
+  accessories ||--o{ accessory_compatibility : "accessory_id"
+  products ||--o{ accessory_compatibility : "product_slug"
+  admins ||--o{ admin_sessions : "username"
+  carts ||--o{ cart_items : "cart_id"
+  orders ||--o{ manual_reconciliations : "order_id"
+  orders ||--o{ order_items : "order_id"
+  brands ||--o{ products : "brand"
+  products ||--o{ product_variants : "product_slug"
+  orders ||--o{ refunds : "order_id"
+  orders ||--o{ rma_requests : "order_id"
+  orders ||--o{ rx_cases : "order_id"
+  rx_cases ||--o{ rx_documents : "rx_case_id"
+  orders ||--o{ shipments : "order_id"
+  spec_definitions ||--o{ spec_values : "spec_code"
+  products ||--o{ spec_values : "product_slug"

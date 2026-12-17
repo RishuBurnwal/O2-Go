@@ -31,7 +31,10 @@ export function statusForPayment(
  * reference: `createOrder` returns the existing row and `updateOrder` applies
  * the latest payment metadata.
  */
-export function recordOrder(order: BuiltOrder, options: OrderRecordOptions): Record<string, unknown> {
+export async function recordOrder(
+  order: BuiltOrder,
+  options: OrderRecordOptions,
+): Promise<Record<string, unknown>> {
   const status = statusForPayment(options.paymentMethod, options.paymentStatus);
   const input: NewOrderInput = {
     reference: order.reference,
@@ -62,9 +65,9 @@ export function recordOrder(order: BuiltOrder, options: OrderRecordOptions): Rec
   if (options.paymentOrderId) input.paymentOrderId = options.paymentOrderId;
   if (options.paymentCaptureId) input.paymentCaptureId = options.paymentCaptureId;
 
-  const created = createOrder(input);
+  const created = await createOrder(input);
   const patch: Record<string, unknown> = { status };
   if (options.paymentOrderId) patch["paymentOrderId"] = options.paymentOrderId;
   if (options.paymentCaptureId) patch["paymentCaptureId"] = options.paymentCaptureId;
-  return updateOrder(Number(created["id"]), patch) ?? created;
+  return (await updateOrder(Number(created["id"]), patch)) ?? created;
 }

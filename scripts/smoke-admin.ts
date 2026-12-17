@@ -1,20 +1,9 @@
 /**
- * Smoke test for the admin API flows against a throwaway SQLite DB.
- * Usage: node --experimental-strip-types scripts/smoke-admin.ts
- * (Node 24 imports .ts natively, so a plain `node scripts/smoke-admin.ts` works.)
+ * Smoke test for the admin API flows against the configured MariaDB database
+ * (see `.env`). Creates a throwaway order + user and removes them afterwards.
+ * Usage: node scripts/smoke-admin.ts
  */
-import { once } from "node:events";
-import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-
 async function main() {
-  const dir = mkdtempSync(path.join(tmpdir(), "o2go-admin-"));
-  // Work on a copy of the seeded DB so the smoke run never mutates real data.
-  const seeded = path.join(process.cwd(), "data", "o2go.sqlite");
-  const testDb = path.join(dir, "test.sqlite");
-  if (existsSync(seeded)) copyFileSync(seeded, testDb);
-  process.env["O2GO_DB_PATH"] = testDb;
   process.env["STATIC_HOST"] = "1";
 
   const { createServer } = await import("vite");
@@ -134,18 +123,22 @@ async function main() {
       check("delete user", deleteUser.status === 200, `status ${deleteUser.status}`);
     }
 
-    // 10. Logout invalidates the session.
+    // 10. Clean up the smoke order so the real database stays tidy.
+    if (created) {
+      const cleanup = await fetch(`${base}/api/admin/orders/${created.id}`, {
+        method: "DELETE",
+        headers: authHeaders,
+      });
+      check("cleanup smoke order", cleanup.status === 200, `status ${cleanup.status}`);
+    }
+
+    // 11. Logout invalidates the session.
     const logout = await fetch(`${base}/api/admin/login`, { method: "DELETE", headers: authHeaders });
     check("logout", logout.status === 200, `status ${logout.status}`);
     const afterLogout = await fetch(`${base}/api/admin/me`, { headers: authHeaders });
     check("logout invalidates session", afterLogout.status === 401, `status ${afterLogout.status}`);
   } finally {
     await server.close();
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch {
-      /* temp dir cleanup best-effort on Windows */
-    }
   }
 
   console.log(results.join("\n"));

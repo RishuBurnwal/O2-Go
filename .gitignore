@@ -37,6 +37,14 @@ data/
 *.sqlite-wal
 *.sqlite-shm
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode
+__pycache__/
+
 # Local scrape + import helpers (not part of the site)
 main.py
 portable-oxygen-concentrator.csv

@@ -44,7 +44,11 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
         const orderId = typeof body["orderId"] === "string" ? body["orderId"].trim() : "";
         if (!orderId) {
           return jsonResponse(
-            { error: "Validation", message: "Missing PayPal order id.", fields: { orderId: "Missing order id." } },
+            {
+              error: "Validation",
+              message: "Missing PayPal order id.",
+              fields: { orderId: "Missing order id." },
+            },
             400,
           );
         }
@@ -65,12 +69,16 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
           // Demo accepts ids minted by the create handler.
           if (!isDemoOrderId(orderId)) {
             return jsonResponse(
-              { error: "Validation", message: "Unknown order id.", fields: { orderId: "Unknown order id." } },
+              {
+                error: "Validation",
+                message: "Unknown order id.",
+                fields: { orderId: "Unknown order id." },
+              },
               400,
             );
           }
           const captureId = newDemoCaptureId();
-          recordOrder(order, {
+          await recordOrder(order, {
             paymentMethod,
             paymentStatus: "paid",
             paymentOrderId: orderId,
@@ -87,36 +95,50 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
 
         const token = await getPaypalAccessToken();
         if (!token) {
-          recordOrder(order, { paymentMethod, paymentStatus: "failed", paymentOrderId: orderId });
+          await recordOrder(order, {
+            paymentMethod,
+            paymentStatus: "failed",
+            paymentOrderId: orderId,
+          });
           return jsonResponse({ error: "Server", message: "Could not capture order." }, 500);
         }
 
         try {
           // Orders v2: authorize first, capture after Rx verification (later phase).
-          const res = await fetch(`${paypalBase()}/v2/checkout/orders/${encodeURIComponent(orderId)}/authorize`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
+          const res = await fetch(
+            `${paypalBase()}/v2/checkout/orders/${encodeURIComponent(orderId)}/authorize`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${token}`,
+                "Content-Type": "application/json",
+              },
+              body: "{}",
             },
-            body: "{}",
-          });
+          );
           if (!res.ok) {
-            recordOrder(order, { paymentMethod, paymentStatus: "failed", paymentOrderId: orderId });
+            await recordOrder(order, {
+              paymentMethod,
+              paymentStatus: "failed",
+              paymentOrderId: orderId,
+            });
             return jsonResponse({ error: "Server", message: "Could not capture order." }, 500);
           }
           const data = (await res.json()) as {
             status?: string;
             purchase_units?: { payments?: { authorizations?: { id?: string }[] } }[];
           };
-          const authorizationId =
-            data.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? "";
+          const authorizationId = data.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? "";
           const status = data.status ?? "";
           if (!authorizationId && status !== "COMPLETED") {
-            recordOrder(order, { paymentMethod, paymentStatus: "failed", paymentOrderId: orderId });
+            await recordOrder(order, {
+              paymentMethod,
+              paymentStatus: "failed",
+              paymentOrderId: orderId,
+            });
             return jsonResponse({ error: "Server", message: "Could not capture order." }, 500);
           }
-          recordOrder(order, {
+          await recordOrder(order, {
             paymentMethod,
             paymentStatus: "paid",
             paymentOrderId: orderId,
@@ -130,7 +152,11 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
             amount,
           });
         } catch {
-          recordOrder(order, { paymentMethod, paymentStatus: "failed", paymentOrderId: orderId });
+          await recordOrder(order, {
+            paymentMethod,
+            paymentStatus: "failed",
+            paymentOrderId: orderId,
+          });
           return jsonResponse({ error: "Server", message: "Could not capture order." }, 500);
         }
       },

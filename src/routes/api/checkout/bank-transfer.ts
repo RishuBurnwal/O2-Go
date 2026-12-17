@@ -33,7 +33,7 @@ export const Route = createFileRoute("/api/checkout/bank-transfer")({
         }
 
         const { order } = result;
-        const saved = recordOrder(order, {
+        const saved = await recordOrder(order, {
           paymentMethod: "bank-transfer",
           paymentStatus: "pending",
         });
