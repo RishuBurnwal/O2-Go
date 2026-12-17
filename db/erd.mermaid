@@ -22,6 +22,9 @@ erDiagram
     is_active TINYINT
     created_at DATETIME
     updated_at DATETIME
+    last_login_at DATETIME
+    failed_login_count INT
+    locked_until DATETIME
   }
   admin_login_attempts {
     id INT PK
@@ -81,9 +84,10 @@ erDiagram
     token CHAR
     email VARCHAR
     status ENUM FK
-    expires_at DATETIME
+    expires_at DATETIME FK
     created_at DATETIME
     updated_at DATETIME
+    user_id INT FK
   }
   cart_items {
     id INT PK
@@ -95,6 +99,7 @@ erDiagram
     unit_price_cents INT
     meta LONGTEXT
     created_at DATETIME
+    updated_at DATETIME
   }
   content_pages {
     id INT PK
@@ -124,6 +129,48 @@ erDiagram
     created_at DATETIME
     updated_at DATETIME
   }
+  coupon_redemptions {
+    id BIGINT PK
+    coupon_id INT FK
+    order_id INT
+    user_id INT FK
+    email VARCHAR
+    discount_cents INT
+    created_at DATETIME
+  }
+  customer_login_attempts {
+    id INT PK
+    email VARCHAR FK
+    ip VARCHAR FK
+    success TINYINT
+    attempted_at DATETIME
+  }
+  customer_sessions {
+    token VARCHAR PK
+    user_id INT FK
+    expires_at BIGINT FK
+    ip VARCHAR
+    user_agent VARCHAR
+    created_at DATETIME
+  }
+  email_verification_tokens {
+    token_hash CHAR PK
+    user_id INT FK
+    email VARCHAR FK
+    expires_at DATETIME FK
+    used_at DATETIME
+    created_at DATETIME
+  }
+  faqs {
+    id INT PK
+    product_slug VARCHAR FK
+    question VARCHAR
+    answer TEXT
+    position INT
+    is_published TINYINT FK
+    created_at DATETIME
+    updated_at DATETIME
+  }
   leads {
     id BIGINT PK
     name VARCHAR
@@ -132,7 +179,7 @@ erDiagram
     contact_preference VARCHAR
     topic VARCHAR
     message TEXT
-    product_slug VARCHAR
+    product_slug VARCHAR FK
     page_path VARCHAR
     source VARCHAR FK
     status ENUM FK
@@ -140,9 +187,10 @@ erDiagram
     next_follow_up_at DATETIME
     consent_version VARCHAR
     consent_at DATETIME
-    linked_order_reference VARCHAR
+    linked_order_reference VARCHAR FK
     created_at DATETIME FK
     updated_at DATETIME
+    user_id INT FK
   }
   manual_reconciliations {
     id BIGINT PK
@@ -175,18 +223,23 @@ erDiagram
     shipping_cents INT
     tax_cents INT
     total_cents INT
-    coupon_code VARCHAR
+    coupon_code VARCHAR FK
     policy_version VARCHAR
     source VARCHAR
     source_detail LONGTEXT
     notes TEXT
     created_at DATETIME FK
     updated_at DATETIME
+    user_id INT FK
+    cart_id INT FK
+    session_id VARCHAR FK
+    currency CHAR
+    cancelled_at DATETIME
   }
   order_items {
     id INT PK
     order_id INT FK
-    kind VARCHAR
+    kind VARCHAR FK
     ref VARCHAR
     name VARCHAR
     qty INT
@@ -207,6 +260,13 @@ erDiagram
     created_at DATETIME
     sent_at DATETIME
   }
+  password_reset_tokens {
+    token_hash CHAR PK
+    user_id INT FK
+    expires_at DATETIME FK
+    used_at DATETIME
+    created_at DATETIME
+  }
   payment_events {
     id BIGINT PK
     provider VARCHAR FK
@@ -221,6 +281,22 @@ erDiagram
     detail LONGTEXT
     received_at DATETIME
     processed_at DATETIME
+  }
+  posts {
+    id INT PK
+    slug VARCHAR
+    title VARCHAR
+    category VARCHAR
+    excerpt VARCHAR
+    body LONGTEXT
+    image VARCHAR
+    read_minutes INT
+    status ENUM FK
+    published_at DATETIME
+    seo_title VARCHAR
+    seo_description VARCHAR
+    created_at DATETIME
+    updated_at DATETIME
   }
   products {
     slug VARCHAR PK
@@ -245,7 +321,7 @@ erDiagram
     warranty VARCHAR
     noise VARCHAR
     faa TINYINT
-    sku VARCHAR FK
+    sku VARCHAR
     delivery VARCHAR
     dimensions VARCHAR
     best_for LONGTEXT
@@ -276,7 +352,7 @@ erDiagram
     label VARCHAR
     price DECIMAL
     list_price DECIMAL
-    sku VARCHAR
+    sku VARCHAR FK
     stock_status ENUM
     is_active TINYINT
     position INT
@@ -305,6 +381,10 @@ erDiagram
     verified_order_reference VARCHAR
     created_at DATETIME
     published_at DATETIME
+    user_id INT FK
+    city VARCHAR
+    is_verified TINYINT
+    updated_at DATETIME
   }
   rma_requests {
     id BIGINT PK
@@ -319,7 +399,7 @@ erDiagram
   rx_cases {
     id BIGINT PK
     order_id INT FK
-    order_item_id INT
+    order_item_id INT FK
     status ENUM FK
     reviewer VARCHAR
     decision_reason VARCHAR
@@ -340,6 +420,10 @@ erDiagram
     scan_status ENUM
     uploaded_at DATETIME
     expires_at DATETIME
+  }
+  schema_migrations {
+    version VARCHAR PK
+    applied_at DATETIME
   }
   settings {
     key VARCHAR PK
@@ -399,17 +483,36 @@ erDiagram
     email_verified_at DATETIME
     created_at DATETIME
     updated_at DATETIME
+    last_login_at DATETIME
+    failed_login_count INT
+    locked_until DATETIME
   }
   accessories ||--o{ accessory_compatibility : "accessory_id"
   products ||--o{ accessory_compatibility : "product_slug"
   admins ||--o{ admin_sessions : "username"
+  leads ||--o{ attribution_touches : "lead_id"
+  users ||--o{ carts : "user_id"
   carts ||--o{ cart_items : "cart_id"
+  coupons ||--o{ coupon_redemptions : "coupon_id"
+  orders ||--o{ coupon_redemptions : "order_id"
+  users ||--o{ coupon_redemptions : "user_id"
+  users ||--o{ customer_sessions : "user_id"
+  users ||--o{ email_verification_tokens : "user_id"
+  products ||--o{ faqs : "product_slug"
+  products ||--o{ leads : "product_slug"
+  users ||--o{ leads : "user_id"
   orders ||--o{ manual_reconciliations : "order_id"
+  carts ||--o{ orders : "cart_id"
+  users ||--o{ orders : "user_id"
   orders ||--o{ order_items : "order_id"
+  users ||--o{ password_reset_tokens : "user_id"
   brands ||--o{ products : "brand"
   products ||--o{ product_variants : "product_slug"
   orders ||--o{ refunds : "order_id"
+  products ||--o{ reviews : "product_slug"
+  users ||--o{ reviews : "user_id"
   orders ||--o{ rma_requests : "order_id"
+  order_items ||--o{ rx_cases : "order_item_id"
   orders ||--o{ rx_cases : "order_id"
   rx_cases ||--o{ rx_documents : "rx_case_id"
   orders ||--o{ shipments : "order_id"

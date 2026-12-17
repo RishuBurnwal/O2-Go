@@ -1,8 +1,8 @@
 # O2 Go Hub — Database Schema (as-is)
 
 - Database: `u666556624_o2gohub` (MariaDB, Hostinger)
-- Snapshot: 2026-12-17T20:12:59Z
-- Tables: 30
+- Snapshot: 2026-12-17T22:33:48Z
+- Tables: 38
 - ERD: `db/erd.mermaid`  •  Visualizer: `db/database-visualizer.html`  •  SQL: `db/schema-snapshot.sql`
 
 ## Tables
@@ -11,34 +11,42 @@
 |---|---:|---:|---:|
 | `accessories` | 78 | 9 | 0 |
 | `accessory_compatibility` | 124 | 2 | 2 |
-| `admins` | 1 | 7 | 0 |
+| `admins` | 1 | 10 | 0 |
 | `admin_login_attempts` | 0 | 5 | 0 |
 | `admin_sessions` | 0 | 6 | 1 |
-| `attribution_touches` | 0 | 11 | 0 |
+| `attribution_touches` | 0 | 11 | 1 |
 | `audit_log` | 0 | 9 | 0 |
 | `brands` | 5 | 12 | 0 |
-| `carts` | 0 | 7 | 0 |
-| `cart_items` | 0 | 9 | 1 |
+| `carts` | 0 | 8 | 1 |
+| `cart_items` | 0 | 10 | 1 |
 | `content_pages` | 0 | 11 | 0 |
 | `coupons` | 3 | 13 | 0 |
-| `leads` | 0 | 18 | 0 |
+| `coupon_redemptions` | 0 | 7 | 3 |
+| `customer_login_attempts` | 0 | 5 | 0 |
+| `customer_sessions` | 0 | 6 | 1 |
+| `email_verification_tokens` | 0 | 6 | 1 |
+| `faqs` | 6 | 8 | 1 |
+| `leads` | 0 | 19 | 2 |
 | `manual_reconciliations` | 0 | 8 | 1 |
-| `orders` | 0 | 27 | 0 |
+| `orders` | 0 | 32 | 2 |
 | `order_items` | 0 | 10 | 1 |
 | `outbox_events` | 0 | 10 | 0 |
+| `password_reset_tokens` | 0 | 5 | 1 |
 | `payment_events` | 0 | 13 | 0 |
+| `posts` | 3 | 14 | 0 |
 | `products` | 10 | 45 | 1 |
 | `product_variants` | 17 | 12 | 1 |
 | `refunds` | 0 | 9 | 1 |
-| `reviews` | 0 | 10 | 0 |
+| `reviews` | 9 | 14 | 2 |
 | `rma_requests` | 0 | 8 | 1 |
-| `rx_cases` | 0 | 11 | 1 |
+| `rx_cases` | 0 | 11 | 2 |
 | `rx_documents` | 0 | 10 | 1 |
-| `settings` | 0 | 4 | 0 |
+| `schema_migrations` | 4 | 2 | 0 |
+| `settings` | 6 | 4 | 0 |
 | `shipments` | 0 | 11 | 1 |
 | `spec_definitions` | 11 | 14 | 0 |
 | `spec_values` | 110 | 10 | 2 |
-| `users` | 0 | 10 | 0 |
+| `users` | 0 | 13 | 0 |
 
 ## Columns + keys
 
@@ -80,6 +88,9 @@
 | `is_active` | `tinyint(1)` | NO |  | 1 |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+| `last_login_at` | `datetime` | YES |  | NULL |  |
+| `failed_login_count` | `int(10) unsigned` | NO |  | 0 |  |
+| `locked_until` | `datetime` | YES |  | NULL |  |
 
 **Indexes:** `PRIMARY` (username) [UNIQUE]
 
@@ -128,6 +139,8 @@
 
 **Indexes:** `ix_attr_lead` (lead_id), `ix_attr_order` (order_reference), `ix_attr_source` (source_category,created_at), `PRIMARY` (id) [UNIQUE]
 
+**Foreign keys:** `lead_id` → `leads.id`
+
 ### `audit_log` (0 rows)
 
 | Column | Type | Null | Key | Default | Extra |
@@ -171,11 +184,14 @@
 | `token` | `char(64)` | NO | UNI | NULL |  |
 | `email` | `varchar(255)` | NO |  | '' |  |
 | `status` | `enum('open','converted','expired')` | NO | MUL | 'open' |  |
-| `expires_at` | `datetime` | YES |  | NULL |  |
+| `expires_at` | `datetime` | YES | MUL | NULL |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+| `user_id` | `int(10) unsigned` | YES | MUL | NULL |  |
 
-**Indexes:** `ix_carts_status` (status,updated_at), `PRIMARY` (id) [UNIQUE], `uk_carts_token` (token) [UNIQUE]
+**Indexes:** `ix_carts_expires` (expires_at), `ix_carts_status` (status,updated_at), `ix_carts_user` (user_id), `PRIMARY` (id) [UNIQUE], `uk_carts_token` (token) [UNIQUE]
+
+**Foreign keys:** `user_id` → `users.id`
 
 ### `cart_items` (0 rows)
 
@@ -190,8 +206,9 @@
 | `unit_price_cents` | `int(11)` | NO |  | 0 |  |
 | `meta` | `longtext` | YES |  | NULL |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+| `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
 
-**Indexes:** `ix_cart_items_cart` (cart_id), `PRIMARY` (id) [UNIQUE]
+**Indexes:** `ix_cart_items_cart` (cart_id), `PRIMARY` (id) [UNIQUE], `uk_cart_item` (cart_id,kind,ref) [UNIQUE]
 
 **Foreign keys:** `cart_id` → `carts.id`
 
@@ -233,6 +250,81 @@
 
 **Indexes:** `ix_coupons_active` (is_active,starts_at,ends_at), `PRIMARY` (id) [UNIQUE], `uk_coupons_code` (code) [UNIQUE]
 
+### `coupon_redemptions` (0 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `id` | `bigint(20) unsigned` | NO | PRI | NULL | auto_increment |
+| `coupon_id` | `int(10) unsigned` | NO | MUL | NULL |  |
+| `order_id` | `int(10) unsigned` | NO | UNI | NULL |  |
+| `user_id` | `int(10) unsigned` | YES | MUL | NULL |  |
+| `email` | `varchar(255)` | NO |  | '' |  |
+| `discount_cents` | `int(11)` | NO |  | 0 |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `fk_cr_user` (user_id), `ix_coupon_redemptions_coupon` (coupon_id), `ix_coupon_redemptions_user` (coupon_id,user_id), `PRIMARY` (id) [UNIQUE], `uk_coupon_redemption_order` (order_id) [UNIQUE]
+
+**Foreign keys:** `coupon_id` → `coupons.id`, `order_id` → `orders.id`, `user_id` → `users.id`
+
+### `customer_login_attempts` (0 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `id` | `int(10) unsigned` | NO | PRI | NULL | auto_increment |
+| `email` | `varchar(255)` | NO | MUL | '' |  |
+| `ip` | `varchar(64)` | NO | MUL | '' |  |
+| `success` | `tinyint(1)` | NO |  | 0 |  |
+| `attempted_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `ix_customer_attempts_email` (email,attempted_at), `ix_customer_attempts_ip` (ip,attempted_at), `PRIMARY` (id) [UNIQUE]
+
+### `customer_sessions` (0 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `token` | `varchar(128)` | NO | PRI | NULL |  |
+| `user_id` | `int(10) unsigned` | NO | MUL | NULL |  |
+| `expires_at` | `bigint(20)` | NO | MUL | NULL |  |
+| `ip` | `varchar(64)` | NO |  | '' |  |
+| `user_agent` | `varchar(255)` | NO |  | '' |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `ix_customer_sessions_expires` (expires_at), `ix_customer_sessions_user` (user_id), `PRIMARY` (token) [UNIQUE]
+
+**Foreign keys:** `user_id` → `users.id`
+
+### `email_verification_tokens` (0 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `token_hash` | `char(64)` | NO | PRI | NULL |  |
+| `user_id` | `int(10) unsigned` | NO | MUL | NULL |  |
+| `email` | `varchar(255)` | NO | MUL | NULL |  |
+| `expires_at` | `datetime` | NO | MUL | NULL |  |
+| `used_at` | `datetime` | YES |  | NULL |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `ix_evt_email` (email), `ix_evt_expiry` (expires_at,used_at), `ix_evt_user` (user_id), `PRIMARY` (token_hash) [UNIQUE]
+
+**Foreign keys:** `user_id` → `users.id`
+
+### `faqs` (6 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `id` | `int(10) unsigned` | NO | PRI | NULL | auto_increment |
+| `product_slug` | `varchar(120)` | YES | MUL | NULL |  |
+| `question` | `varchar(500)` | NO |  | NULL |  |
+| `answer` | `text` | NO |  | NULL |  |
+| `position` | `int(11)` | NO |  | 0 |  |
+| `is_published` | `tinyint(1)` | NO | MUL | 1 |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+| `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+
+**Indexes:** `ix_faqs_product` (product_slug,position), `ix_faqs_published` (is_published,position), `PRIMARY` (id) [UNIQUE]
+
+**Foreign keys:** `product_slug` → `products.slug`
+
 ### `leads` (0 rows)
 
 | Column | Type | Null | Key | Default | Extra |
@@ -244,7 +336,7 @@
 | `contact_preference` | `varchar(20)` | NO |  | '' |  |
 | `topic` | `varchar(120)` | NO |  | '' |  |
 | `message` | `text` | NO |  | NULL |  |
-| `product_slug` | `varchar(120)` | NO |  | '' |  |
+| `product_slug` | `varchar(120)` | YES | MUL | NULL |  |
 | `page_path` | `varchar(255)` | NO |  | '' |  |
 | `source` | `varchar(40)` | NO | MUL | 'unknown' |  |
 | `status` | `enum('new','contacted','qualified','follow_up','won','lost')` | NO | MUL | 'new' |  |
@@ -252,11 +344,14 @@
 | `next_follow_up_at` | `datetime` | YES |  | NULL |  |
 | `consent_version` | `varchar(40)` | NO |  | '' |  |
 | `consent_at` | `datetime` | YES |  | NULL |  |
-| `linked_order_reference` | `varchar(40)` | NO |  | '' |  |
+| `linked_order_reference` | `varchar(40)` | NO | MUL | '' |  |
 | `created_at` | `datetime(3)` | NO | MUL | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+| `user_id` | `int(10) unsigned` | YES | MUL | NULL |  |
 
-**Indexes:** `ix_leads_created` (created_at), `ix_leads_source` (source), `ix_leads_status` (status), `PRIMARY` (id) [UNIQUE]
+**Indexes:** `fk_leads_product` (product_slug), `ix_leads_created` (created_at), `ix_leads_order` (linked_order_reference), `ix_leads_source` (source), `ix_leads_status` (status), `ix_leads_user` (user_id), `PRIMARY` (id) [UNIQUE]
+
+**Foreign keys:** `product_slug` → `products.slug`, `user_id` → `users.id`
 
 ### `manual_reconciliations` (0 rows)
 
@@ -264,7 +359,7 @@
 |---|---|---|---|---|---|
 | `id` | `bigint(20) unsigned` | NO | PRI | NULL | auto_increment |
 | `order_id` | `int(10) unsigned` | NO | MUL | NULL |  |
-| `bank_reference` | `varchar(120)` | NO |  | '' |  |
+| `bank_reference` | `varchar(120)` | YES |  | NULL |  |
 | `amount_cents` | `int(11)` | NO |  | 0 |  |
 | `currency` | `varchar(10)` | NO |  | 'USD' |  |
 | `verified_by` | `varchar(60)` | NO |  | NULL |  |
@@ -299,15 +394,22 @@
 | `shipping_cents` | `int(11)` | NO |  | 0 |  |
 | `tax_cents` | `int(11)` | NO |  | 0 |  |
 | `total_cents` | `int(11)` | NO |  | 0 |  |
-| `coupon_code` | `varchar(40)` | NO |  | '' |  |
+| `coupon_code` | `varchar(40)` | NO | MUL | '' |  |
 | `policy_version` | `varchar(40)` | NO |  | '' |  |
 | `source` | `varchar(40)` | NO |  | 'website' |  |
 | `source_detail` | `longtext` | YES |  | NULL |  |
 | `notes` | `text` | NO |  | NULL |  |
 | `created_at` | `datetime(3)` | NO | MUL | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+| `user_id` | `int(10) unsigned` | YES | MUL | NULL |  |
+| `cart_id` | `int(10) unsigned` | YES | MUL | NULL |  |
+| `session_id` | `varchar(64)` | NO | MUL | '' |  |
+| `currency` | `char(3)` | NO |  | 'USD' |  |
+| `cancelled_at` | `datetime` | YES |  | NULL |  |
 
-**Indexes:** `ix_orders_created` (created_at), `ix_orders_email` (customer_email), `ix_orders_fulfillment` (fulfillment_status), `ix_orders_payment_status` (payment_status), `ix_orders_rx` (rx_status), `ix_orders_status` (status), `PRIMARY` (id) [UNIQUE], `uk_orders_reference` (reference) [UNIQUE]
+**Indexes:** `ix_orders_cart` (cart_id), `ix_orders_coupon` (coupon_code), `ix_orders_created` (created_at), `ix_orders_email` (customer_email), `ix_orders_fulfillment` (fulfillment_status), `ix_orders_payment_status` (payment_status), `ix_orders_rx` (rx_status), `ix_orders_session` (session_id), `ix_orders_status` (status), `ix_orders_user` (user_id), `PRIMARY` (id) [UNIQUE], `uk_orders_reference` (reference) [UNIQUE]
+
+**Foreign keys:** `cart_id` → `carts.id`, `user_id` → `users.id`
 
 ### `order_items` (0 rows)
 
@@ -315,7 +417,7 @@
 |---|---|---|---|---|---|
 | `id` | `int(10) unsigned` | NO | PRI | NULL | auto_increment |
 | `order_id` | `int(10) unsigned` | NO | MUL | NULL |  |
-| `kind` | `varchar(20)` | NO |  | 'product' |  |
+| `kind` | `varchar(20)` | NO | MUL | 'product' |  |
 | `ref` | `varchar(120)` | NO |  | '' |  |
 | `name` | `varchar(255)` | NO |  | NULL |  |
 | `qty` | `int(11)` | NO |  | 1 |  |
@@ -324,7 +426,7 @@
 | `requires_rx` | `tinyint(1)` | NO |  | 0 |  |
 | `meta` | `longtext` | YES |  | NULL |  |
 
-**Indexes:** `ix_order_items_order` (order_id), `PRIMARY` (id) [UNIQUE]
+**Indexes:** `ix_order_items_order` (order_id), `ix_order_items_ref` (kind,ref), `PRIMARY` (id) [UNIQUE]
 
 **Foreign keys:** `order_id` → `orders.id`
 
@@ -345,6 +447,20 @@
 
 **Indexes:** `ix_outbox_status` (status,next_attempt_at), `PRIMARY` (id) [UNIQUE], `uk_outbox_dedup` (dedup_key) [UNIQUE]
 
+### `password_reset_tokens` (0 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `token_hash` | `char(64)` | NO | PRI | NULL |  |
+| `user_id` | `int(10) unsigned` | NO | MUL | NULL |  |
+| `expires_at` | `datetime` | NO | MUL | NULL |  |
+| `used_at` | `datetime` | YES |  | NULL |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `ix_password_resets_expiry` (expires_at,used_at), `ix_password_resets_user` (user_id), `PRIMARY` (token_hash) [UNIQUE]
+
+**Foreign keys:** `user_id` → `users.id`
+
 ### `payment_events` (0 rows)
 
 | Column | Type | Null | Key | Default | Extra |
@@ -364,6 +480,27 @@
 | `processed_at` | `datetime` | YES |  | NULL |  |
 
 **Indexes:** `ix_payment_events_capture` (provider_capture_id), `ix_payment_events_order` (order_reference), `PRIMARY` (id) [UNIQUE], `uk_provider_event` (provider,provider_event_id) [UNIQUE]
+
+### `posts` (3 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `id` | `int(10) unsigned` | NO | PRI | NULL | auto_increment |
+| `slug` | `varchar(160)` | NO | UNI | NULL |  |
+| `title` | `varchar(255)` | NO |  | NULL |  |
+| `category` | `varchar(120)` | NO |  | '' |  |
+| `excerpt` | `varchar(500)` | NO |  | '' |  |
+| `body` | `longtext` | NO |  | NULL |  |
+| `image` | `varchar(1000)` | NO |  | '' |  |
+| `read_minutes` | `int(11)` | NO |  | 5 |  |
+| `status` | `enum('draft','published','archived')` | NO | MUL | 'draft' |  |
+| `published_at` | `datetime` | YES |  | NULL |  |
+| `seo_title` | `varchar(255)` | NO |  | '' |  |
+| `seo_description` | `varchar(500)` | NO |  | '' |  |
+| `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+| `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+
+**Indexes:** `ix_posts_status` (status,published_at), `PRIMARY` (id) [UNIQUE], `uk_posts_slug` (slug) [UNIQUE]
 
 ### `products` (10 rows)
 
@@ -391,7 +528,7 @@
 | `warranty` | `varchar(255)` | NO |  | '' |  |
 | `noise` | `varchar(120)` | NO |  | '' |  |
 | `faa` | `tinyint(1)` | NO |  | 0 |  |
-| `sku` | `varchar(64)` | NO | MUL | '' |  |
+| `sku` | `varchar(64)` | YES | UNI | NULL |  |
 | `delivery` | `varchar(255)` | NO |  | '' |  |
 | `dimensions` | `varchar(255)` | NO |  | '' |  |
 | `best_for` | `longtext` | YES |  | NULL |  |
@@ -415,7 +552,7 @@
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
 
-**Indexes:** `ix_products_brand` (brand), `ix_products_sku` (sku), `ix_products_status` (status,position), `PRIMARY` (slug) [UNIQUE]
+**Indexes:** `ix_products_brand` (brand), `ix_products_status` (status,position), `PRIMARY` (slug) [UNIQUE], `uk_products_sku` (sku) [UNIQUE]
 
 **Foreign keys:** `brand` → `brands.slug`
 
@@ -429,14 +566,14 @@
 | `label` | `varchar(160)` | NO |  | NULL |  |
 | `price` | `decimal(10,2)` | NO |  | 0.00 |  |
 | `list_price` | `decimal(10,2)` | YES |  | NULL |  |
-| `sku` | `varchar(64)` | NO |  | '' |  |
+| `sku` | `varchar(64)` | YES | MUL | NULL |  |
 | `stock_status` | `enum('in_stock','out_of_stock','backorder')` | NO |  | 'in_stock' |  |
 | `is_active` | `tinyint(1)` | NO |  | 1 |  |
 | `position` | `int(11)` | NO |  | 0 |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
 
-**Indexes:** `ix_variants_product` (product_slug,position), `PRIMARY` (id) [UNIQUE], `uk_variant_code` (product_slug,variant_code) [UNIQUE]
+**Indexes:** `ix_variants_product` (product_slug,position), `ix_variants_sku` (sku), `PRIMARY` (id) [UNIQUE], `uk_variant_code` (product_slug,variant_code) [UNIQUE]
 
 **Foreign keys:** `product_slug` → `products.slug`
 
@@ -448,7 +585,7 @@
 | `order_id` | `int(10) unsigned` | NO | MUL | NULL |  |
 | `amount_cents` | `int(11)` | NO |  | 0 |  |
 | `reason` | `varchar(500)` | NO |  | '' |  |
-| `provider_refund_id` | `varchar(120)` | NO |  | '' |  |
+| `provider_refund_id` | `varchar(120)` | YES |  | NULL |  |
 | `status` | `enum('pending','approved','completed','failed')` | NO |  | 'pending' |  |
 | `created_by` | `varchar(60)` | NO |  | '' |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
@@ -458,12 +595,12 @@
 
 **Foreign keys:** `order_id` → `orders.id`
 
-### `reviews` (0 rows)
+### `reviews` (9 rows)
 
 | Column | Type | Null | Key | Default | Extra |
 |---|---|---|---|---|---|
 | `id` | `bigint(20) unsigned` | NO | PRI | NULL | auto_increment |
-| `product_slug` | `varchar(120)` | NO | MUL | '' |  |
+| `product_slug` | `varchar(120)` | YES | MUL | NULL |  |
 | `author_name` | `varchar(120)` | NO |  | NULL |  |
 | `rating` | `tinyint(3) unsigned` | NO |  | 5 |  |
 | `title` | `varchar(200)` | NO |  | '' |  |
@@ -472,8 +609,14 @@
 | `verified_order_reference` | `varchar(40)` | NO |  | '' |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `published_at` | `datetime` | YES |  | NULL |  |
+| `user_id` | `int(10) unsigned` | YES | MUL | NULL |  |
+| `city` | `varchar(120)` | NO |  | '' |  |
+| `is_verified` | `tinyint(1)` | NO |  | 0 |  |
+| `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
 
-**Indexes:** `ix_reviews_product` (product_slug,status), `ix_reviews_status` (status), `PRIMARY` (id) [UNIQUE]
+**Indexes:** `ix_reviews_product` (product_slug,status), `ix_reviews_status` (status), `ix_reviews_user` (user_id), `PRIMARY` (id) [UNIQUE]
+
+**Foreign keys:** `product_slug` → `products.slug`, `user_id` → `users.id`
 
 ### `rma_requests` (0 rows)
 
@@ -498,7 +641,7 @@
 |---|---|---|---|---|---|
 | `id` | `bigint(20) unsigned` | NO | PRI | NULL | auto_increment |
 | `order_id` | `int(10) unsigned` | NO | MUL | NULL |  |
-| `order_item_id` | `int(10) unsigned` | YES |  | NULL |  |
+| `order_item_id` | `int(10) unsigned` | YES | MUL | NULL |  |
 | `status` | `enum('pending','approved','rejected','needs_clarification','expired','revoked')` | NO | MUL | 'pending' |  |
 | `reviewer` | `varchar(60)` | NO |  | '' |  |
 | `decision_reason` | `varchar(500)` | NO |  | '' |  |
@@ -508,9 +651,9 @@
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
 
-**Indexes:** `ix_rx_cases_order` (order_id), `ix_rx_cases_status` (status), `PRIMARY` (id) [UNIQUE]
+**Indexes:** `ix_rx_cases_item` (order_item_id), `ix_rx_cases_order` (order_id), `ix_rx_cases_status` (status), `PRIMARY` (id) [UNIQUE]
 
-**Foreign keys:** `order_id` → `orders.id`
+**Foreign keys:** `order_item_id` → `order_items.id`, `order_id` → `orders.id`
 
 ### `rx_documents` (0 rows)
 
@@ -531,7 +674,16 @@
 
 **Foreign keys:** `rx_case_id` → `rx_cases.id`
 
-### `settings` (0 rows)
+### `schema_migrations` (4 rows)
+
+| Column | Type | Null | Key | Default | Extra |
+|---|---|---|---|---|---|
+| `version` | `varchar(80)` | NO | PRI | NULL |  |
+| `applied_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
+
+**Indexes:** `PRIMARY` (version) [UNIQUE]
+
+### `settings` (6 rows)
 
 | Column | Type | Null | Key | Default | Extra |
 |---|---|---|---|---|---|
@@ -549,7 +701,7 @@
 | `id` | `bigint(20) unsigned` | NO | PRI | NULL | auto_increment |
 | `order_id` | `int(10) unsigned` | NO | MUL | NULL |  |
 | `carrier` | `varchar(80)` | NO |  | '' |  |
-| `tracking_number` | `varchar(120)` | NO |  | '' |  |
+| `tracking_number` | `varchar(120)` | YES |  | NULL |  |
 | `supplier_ref` | `varchar(120)` | NO |  | '' |  |
 | `status` | `enum('pending','shipped','delivered','returned')` | NO |  | 'pending' |  |
 | `shipped_at` | `datetime` | YES |  | NULL |  |
@@ -616,5 +768,8 @@
 | `email_verified_at` | `datetime` | YES |  | NULL |  |
 | `created_at` | `datetime(3)` | NO |  | current_timestamp(3) |  |
 | `updated_at` | `datetime(3)` | NO |  | current_timestamp(3) | on update current_timestamp(3) |
+| `last_login_at` | `datetime` | YES |  | NULL |  |
+| `failed_login_count` | `int(10) unsigned` | NO |  | 0 |  |
+| `locked_until` | `datetime` | YES |  | NULL |  |
 
 **Indexes:** `ix_users_status` (status), `PRIMARY` (id) [UNIQUE], `uk_users_email` (email) [UNIQUE]

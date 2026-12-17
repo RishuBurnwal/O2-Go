@@ -1,8 +1,8 @@
 -- ============================================================================
 -- O2 Go Hub — complete MariaDB schema snapshot (as-is)
 -- database: u666556624_o2gohub
--- generated: 2026-12-17T20:12:59Z
--- tables: 30
+-- generated: 2026-12-17T22:33:48Z
+-- tables: 38
 -- ============================================================================
 SET NAMES utf8mb4;
 
@@ -40,6 +40,9 @@ CREATE TABLE `admins` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `last_login_at` datetime DEFAULT NULL,
+  `failed_login_count` int(10) unsigned NOT NULL DEFAULT 0,
+  `locked_until` datetime DEFAULT NULL,
   PRIMARY KEY (`username`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -85,7 +88,8 @@ CREATE TABLE `attribution_touches` (
   PRIMARY KEY (`id`),
   KEY `ix_attr_lead` (`lead_id`),
   KEY `ix_attr_order` (`order_reference`),
-  KEY `ix_attr_source` (`source_category`,`created_at`)
+  KEY `ix_attr_source` (`source_category`,`created_at`),
+  CONSTRAINT `fk_attr_lead` FOREIGN KEY (`lead_id`) REFERENCES `leads` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- audit_log  (0 rows)
@@ -133,9 +137,13 @@ CREATE TABLE `carts` (
   `expires_at` datetime DEFAULT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `user_id` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_carts_token` (`token`),
-  KEY `ix_carts_status` (`status`,`updated_at`)
+  KEY `ix_carts_status` (`status`,`updated_at`),
+  KEY `ix_carts_user` (`user_id`),
+  KEY `ix_carts_expires` (`expires_at`),
+  CONSTRAINT `fk_carts_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- cart_items  (0 rows)
@@ -149,7 +157,9 @@ CREATE TABLE `cart_items` (
   `unit_price_cents` int(11) NOT NULL DEFAULT 0,
   `meta` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`meta`)),
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cart_item` (`cart_id`,`kind`,`ref`),
   KEY `ix_cart_items_cart` (`cart_id`),
   CONSTRAINT `fk_cart_items_cart` FOREIGN KEY (`cart_id`) REFERENCES `carts` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -192,6 +202,82 @@ CREATE TABLE `coupons` (
   KEY `ix_coupons_active` (`is_active`,`starts_at`,`ends_at`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- coupon_redemptions  (0 rows)
+CREATE TABLE `coupon_redemptions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `coupon_id` int(10) unsigned NOT NULL,
+  `order_id` int(10) unsigned NOT NULL,
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `discount_cents` int(11) NOT NULL DEFAULT 0,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_coupon_redemption_order` (`order_id`),
+  KEY `ix_coupon_redemptions_coupon` (`coupon_id`),
+  KEY `ix_coupon_redemptions_user` (`coupon_id`,`user_id`),
+  KEY `fk_cr_user` (`user_id`),
+  CONSTRAINT `fk_cr_coupon` FOREIGN KEY (`coupon_id`) REFERENCES `coupons` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cr_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_cr_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- customer_login_attempts  (0 rows)
+CREATE TABLE `customer_login_attempts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `email` varchar(255) NOT NULL DEFAULT '',
+  `ip` varchar(64) NOT NULL DEFAULT '',
+  `success` tinyint(1) NOT NULL DEFAULT 0,
+  `attempted_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`id`),
+  KEY `ix_customer_attempts_email` (`email`,`attempted_at`),
+  KEY `ix_customer_attempts_ip` (`ip`,`attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- customer_sessions  (0 rows)
+CREATE TABLE `customer_sessions` (
+  `token` varchar(128) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `expires_at` bigint(20) NOT NULL,
+  `ip` varchar(64) NOT NULL DEFAULT '',
+  `user_agent` varchar(255) NOT NULL DEFAULT '',
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`token`),
+  KEY `ix_customer_sessions_user` (`user_id`),
+  KEY `ix_customer_sessions_expires` (`expires_at`),
+  CONSTRAINT `fk_customer_sessions_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- email_verification_tokens  (0 rows)
+CREATE TABLE `email_verification_tokens` (
+  `token_hash` char(64) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `email` varchar(255) NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`token_hash`),
+  KEY `ix_evt_user` (`user_id`),
+  KEY `ix_evt_email` (`email`),
+  KEY `ix_evt_expiry` (`expires_at`,`used_at`),
+  CONSTRAINT `fk_evt_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- faqs  (6 rows)
+CREATE TABLE `faqs` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `product_slug` varchar(120) DEFAULT NULL,
+  `question` varchar(500) NOT NULL,
+  `answer` text NOT NULL,
+  `position` int(11) NOT NULL DEFAULT 0,
+  `is_published` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  PRIMARY KEY (`id`),
+  KEY `ix_faqs_product` (`product_slug`,`position`),
+  KEY `ix_faqs_published` (`is_published`,`position`),
+  CONSTRAINT `fk_faqs_product` FOREIGN KEY (`product_slug`) REFERENCES `products` (`slug`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- leads  (0 rows)
 CREATE TABLE `leads` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -201,7 +287,7 @@ CREATE TABLE `leads` (
   `contact_preference` varchar(20) NOT NULL DEFAULT '',
   `topic` varchar(120) NOT NULL DEFAULT '',
   `message` text NOT NULL,
-  `product_slug` varchar(120) NOT NULL DEFAULT '',
+  `product_slug` varchar(120) DEFAULT NULL,
   `page_path` varchar(255) NOT NULL DEFAULT '',
   `source` varchar(40) NOT NULL DEFAULT 'unknown',
   `status` enum('new','contacted','qualified','follow_up','won','lost') NOT NULL DEFAULT 'new',
@@ -212,17 +298,23 @@ CREATE TABLE `leads` (
   `linked_order_reference` varchar(40) NOT NULL DEFAULT '',
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `user_id` int(10) unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `ix_leads_status` (`status`),
   KEY `ix_leads_created` (`created_at`),
-  KEY `ix_leads_source` (`source`)
+  KEY `ix_leads_source` (`source`),
+  KEY `ix_leads_user` (`user_id`),
+  KEY `ix_leads_order` (`linked_order_reference`),
+  KEY `fk_leads_product` (`product_slug`),
+  CONSTRAINT `fk_leads_product` FOREIGN KEY (`product_slug`) REFERENCES `products` (`slug`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_leads_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- manual_reconciliations  (0 rows)
 CREATE TABLE `manual_reconciliations` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL,
-  `bank_reference` varchar(120) NOT NULL DEFAULT '',
+  `bank_reference` varchar(120) DEFAULT NULL,
   `amount_cents` int(11) NOT NULL DEFAULT 0,
   `currency` varchar(10) NOT NULL DEFAULT 'USD',
   `verified_by` varchar(60) NOT NULL,
@@ -262,6 +354,11 @@ CREATE TABLE `orders` (
   `notes` text NOT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `cart_id` int(10) unsigned DEFAULT NULL,
+  `session_id` varchar(64) NOT NULL DEFAULT '',
+  `currency` char(3) NOT NULL DEFAULT 'USD',
+  `cancelled_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_orders_reference` (`reference`),
   KEY `ix_orders_status` (`status`),
@@ -269,7 +366,13 @@ CREATE TABLE `orders` (
   KEY `ix_orders_fulfillment` (`fulfillment_status`),
   KEY `ix_orders_rx` (`rx_status`),
   KEY `ix_orders_email` (`customer_email`),
-  KEY `ix_orders_created` (`created_at`)
+  KEY `ix_orders_created` (`created_at`),
+  KEY `ix_orders_user` (`user_id`),
+  KEY `ix_orders_cart` (`cart_id`),
+  KEY `ix_orders_session` (`session_id`),
+  KEY `ix_orders_coupon` (`coupon_code`),
+  CONSTRAINT `fk_orders_cart` FOREIGN KEY (`cart_id`) REFERENCES `carts` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- order_items  (0 rows)
@@ -286,6 +389,7 @@ CREATE TABLE `order_items` (
   `meta` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`meta`)),
   PRIMARY KEY (`id`),
   KEY `ix_order_items_order` (`order_id`),
+  KEY `ix_order_items_ref` (`kind`,`ref`),
   CONSTRAINT `fk_order_items_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -304,6 +408,19 @@ CREATE TABLE `outbox_events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_outbox_dedup` (`dedup_key`),
   KEY `ix_outbox_status` (`status`,`next_attempt_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- password_reset_tokens  (0 rows)
+CREATE TABLE `password_reset_tokens` (
+  `token_hash` char(64) NOT NULL,
+  `user_id` int(10) unsigned NOT NULL,
+  `expires_at` datetime NOT NULL,
+  `used_at` datetime DEFAULT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`token_hash`),
+  KEY `ix_password_resets_user` (`user_id`),
+  KEY `ix_password_resets_expiry` (`expires_at`,`used_at`),
+  CONSTRAINT `fk_password_resets_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- payment_events  (0 rows)
@@ -326,6 +443,27 @@ CREATE TABLE `payment_events` (
   KEY `ix_payment_events_order` (`order_reference`),
   KEY `ix_payment_events_capture` (`provider_capture_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- posts  (3 rows)
+CREATE TABLE `posts` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `slug` varchar(160) NOT NULL,
+  `title` varchar(255) NOT NULL,
+  `category` varchar(120) NOT NULL DEFAULT '',
+  `excerpt` varchar(500) NOT NULL DEFAULT '',
+  `body` longtext NOT NULL,
+  `image` varchar(1000) NOT NULL DEFAULT '',
+  `read_minutes` int(11) NOT NULL DEFAULT 5,
+  `status` enum('draft','published','archived') NOT NULL DEFAULT 'draft',
+  `published_at` datetime DEFAULT NULL,
+  `seo_title` varchar(255) NOT NULL DEFAULT '',
+  `seo_description` varchar(500) NOT NULL DEFAULT '',
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_posts_slug` (`slug`),
+  KEY `ix_posts_status` (`status`,`published_at`)
+) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- products  (10 rows)
 CREATE TABLE `products` (
@@ -351,7 +489,7 @@ CREATE TABLE `products` (
   `warranty` varchar(255) NOT NULL DEFAULT '',
   `noise` varchar(120) NOT NULL DEFAULT '',
   `faa` tinyint(1) NOT NULL DEFAULT 0,
-  `sku` varchar(64) NOT NULL DEFAULT '',
+  `sku` varchar(64) DEFAULT NULL,
   `delivery` varchar(255) NOT NULL DEFAULT '',
   `dimensions` varchar(255) NOT NULL DEFAULT '',
   `best_for` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`best_for`)),
@@ -375,9 +513,9 @@ CREATE TABLE `products` (
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
   PRIMARY KEY (`slug`),
+  UNIQUE KEY `uk_products_sku` (`sku`),
   KEY `ix_products_brand` (`brand`),
   KEY `ix_products_status` (`status`,`position`),
-  KEY `ix_products_sku` (`sku`),
   CONSTRAINT `fk_products_brand` FOREIGN KEY (`brand`) REFERENCES `brands` (`slug`) ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -389,7 +527,7 @@ CREATE TABLE `product_variants` (
   `label` varchar(160) NOT NULL,
   `price` decimal(10,2) NOT NULL DEFAULT 0.00,
   `list_price` decimal(10,2) DEFAULT NULL,
-  `sku` varchar(64) NOT NULL DEFAULT '',
+  `sku` varchar(64) DEFAULT NULL,
   `stock_status` enum('in_stock','out_of_stock','backorder') NOT NULL DEFAULT 'in_stock',
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `position` int(11) NOT NULL DEFAULT 0,
@@ -398,6 +536,7 @@ CREATE TABLE `product_variants` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_variant_code` (`product_slug`,`variant_code`),
   KEY `ix_variants_product` (`product_slug`,`position`),
+  KEY `ix_variants_sku` (`sku`),
   CONSTRAINT `fk_variants_product` FOREIGN KEY (`product_slug`) REFERENCES `products` (`slug`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=18 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -407,7 +546,7 @@ CREATE TABLE `refunds` (
   `order_id` int(10) unsigned NOT NULL,
   `amount_cents` int(11) NOT NULL DEFAULT 0,
   `reason` varchar(500) NOT NULL DEFAULT '',
-  `provider_refund_id` varchar(120) NOT NULL DEFAULT '',
+  `provider_refund_id` varchar(120) DEFAULT NULL,
   `status` enum('pending','approved','completed','failed') NOT NULL DEFAULT 'pending',
   `created_by` varchar(60) NOT NULL DEFAULT '',
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
@@ -417,10 +556,10 @@ CREATE TABLE `refunds` (
   CONSTRAINT `fk_refunds_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- reviews  (0 rows)
+-- reviews  (9 rows)
 CREATE TABLE `reviews` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
-  `product_slug` varchar(120) NOT NULL DEFAULT '',
+  `product_slug` varchar(120) DEFAULT NULL,
   `author_name` varchar(120) NOT NULL,
   `rating` tinyint(3) unsigned NOT NULL DEFAULT 5,
   `title` varchar(200) NOT NULL DEFAULT '',
@@ -429,10 +568,18 @@ CREATE TABLE `reviews` (
   `verified_order_reference` varchar(40) NOT NULL DEFAULT '',
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `published_at` datetime DEFAULT NULL,
+  `user_id` int(10) unsigned DEFAULT NULL,
+  `city` varchar(120) NOT NULL DEFAULT '',
+  `is_verified` tinyint(1) NOT NULL DEFAULT 0,
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
   PRIMARY KEY (`id`),
   KEY `ix_reviews_product` (`product_slug`,`status`),
-  KEY `ix_reviews_status` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  KEY `ix_reviews_status` (`status`),
+  KEY `ix_reviews_user` (`user_id`),
+  CONSTRAINT `fk_reviews_product` FOREIGN KEY (`product_slug`) REFERENCES `products` (`slug`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_reviews_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `chk_reviews_rating` CHECK (`rating` between 1 and 5)
+) ENGINE=InnoDB AUTO_INCREMENT=19 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- rma_requests  (0 rows)
 CREATE TABLE `rma_requests` (
@@ -465,6 +612,8 @@ CREATE TABLE `rx_cases` (
   PRIMARY KEY (`id`),
   KEY `ix_rx_cases_order` (`order_id`),
   KEY `ix_rx_cases_status` (`status`),
+  KEY `ix_rx_cases_item` (`order_item_id`),
+  CONSTRAINT `fk_rx_cases_item` FOREIGN KEY (`order_item_id`) REFERENCES `order_items` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_rx_cases_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -485,7 +634,14 @@ CREATE TABLE `rx_documents` (
   CONSTRAINT `fk_rx_docs_case` FOREIGN KEY (`rx_case_id`) REFERENCES `rx_cases` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- settings  (0 rows)
+-- schema_migrations  (4 rows)
+CREATE TABLE `schema_migrations` (
+  `version` varchar(80) NOT NULL,
+  `applied_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`version`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- settings  (6 rows)
 CREATE TABLE `settings` (
   `key` varchar(80) NOT NULL,
   `value` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`value`)),
@@ -499,7 +655,7 @@ CREATE TABLE `shipments` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL,
   `carrier` varchar(80) NOT NULL DEFAULT '',
-  `tracking_number` varchar(120) NOT NULL DEFAULT '',
+  `tracking_number` varchar(120) DEFAULT NULL,
   `supplier_ref` varchar(120) NOT NULL DEFAULT '',
   `status` enum('pending','shipped','delivered','returned') NOT NULL DEFAULT 'pending',
   `shipped_at` datetime DEFAULT NULL,
@@ -563,6 +719,9 @@ CREATE TABLE `users` (
   `email_verified_at` datetime DEFAULT NULL,
   `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `last_login_at` datetime DEFAULT NULL,
+  `failed_login_count` int(10) unsigned NOT NULL DEFAULT 0,
+  `locked_until` datetime DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_users_email` (`email`),
   KEY `ix_users_status` (`status`)
