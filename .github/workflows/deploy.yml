@@ -116,11 +116,15 @@ jobs:
           fi
 
           if [ -n "${SSH_KNOWN_HOSTS_FINGERPRINT:-}" ]; then
-            if ! ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}' | grep -qx "$SSH_KNOWN_HOSTS_FINGERPRINT"; then
+            got=$(ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}' | tr -d '\r' | head -n1 | xargs || true)
+            want=$(printf '%s' "$SSH_KNOWN_HOSTS_FINGERPRINT" | tr -d '\r' | xargs || true)
+            if [ "$got" != "$want" ]; then
               echo "::error::SSH host key fingerprint mismatch - refusing to deploy."
-              ssh-keygen -lf ~/.ssh/known_hosts || true
+              echo "host: $got"
+              echo "want: $want"
               exit 1
             fi
+            echo "host key fingerprint verified: $got"
           fi
 
           cat > ~/.ssh/config <<EOF
