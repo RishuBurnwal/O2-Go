@@ -147,6 +147,7 @@ jobs:
           ok=0
           for i in 1 2 3 4 5; do
             if rsync -az --delete --no-times --omit-dir-times --itemize-changes \
+                 --exclude=_shell.html \
                  -e "ssh -F $HOME/.ssh/config" \
                  dist/client/ "o2go:${DEPLOY_PATH%/}/"; then ok=1; break; fi
             echo "rsync attempt $i failed; retrying in $((i*5))s"
