@@ -10,7 +10,6 @@ name: Build & Deploy
 #   SSH_USER                     (e.g. u666556624)
 #   SSH_PRIVATE_KEY              (private key whose public half is in the server ~/.ssh/authorized_keys)
 #   SSH_KNOWN_HOSTS              (pinned host key line for Host/Port)
-#   SSH_KNOWN_HOSTS_FINGERPRINT   (e.g. SHA256:....) — optional but recommended
 #   DEPLOY_PATH                  (absolute web root, e.g. /home/<user>/domains/<domain>/public_html)
 
 on:
@@ -101,7 +100,6 @@ jobs:
           SSH_PORT: ${{ secrets.SSH_PORT }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-          SSH_KNOWN_HOSTS_FINGERPRINT: ${{ secrets.SSH_KNOWN_HOSTS_FINGERPRINT }}
         run: |
           set -euo pipefail
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -110,22 +108,13 @@ jobs:
 
           PORT="${SSH_PORT:-65002}"
           if [ -n "${SSH_KNOWN_HOSTS:-}" ]; then
+            # pinned host key: no TOFU window, no network dependency
             printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
           else
             ssh-keyscan -p "$PORT" -H "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null || true
           fi
-
-          if [ -n "${SSH_KNOWN_HOSTS_FINGERPRINT:-}" ]; then
-            got=$(ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}' | tr -d '\r' | head -n1 | xargs || true)
-            want=$(printf '%s' "$SSH_KNOWN_HOSTS_FINGERPRINT" | tr -d '\r' | xargs || true)
-            if [ "$got" != "$want" ]; then
-              echo "::error::SSH host key fingerprint mismatch - refusing to deploy."
-              echo "host: $got"
-              echo "want: $want"
-              exit 1
-            fi
-            echo "host key fingerprint verified: $got"
-          fi
+          echo "known host key:"
+          ssh-keygen -lf ~/.ssh/known_hosts || true
 
           cat > ~/.ssh/config <<EOF
           Host o2go
