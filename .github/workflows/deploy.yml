@@ -1,0 +1,162 @@
+name: Build & Deploy
+
+# Builds the static O2 Go site on the runner, then publishes it to Hostinger
+# over SSH with rsync. Only the built site (dist/client) + .htaccess are
+# deployed — never the source tree.
+#
+# Required repository secrets:
+#   SSH_HOST                     (e.g. 82.25.107.150)
+#   SSH_PORT                     (e.g. 65002)
+#   SSH_USER                     (e.g. u666556624)
+#   SSH_PRIVATE_KEY              (private key whose public half is in the server ~/.ssh/authorized_keys)
+#   SSH_KNOWN_HOSTS              (pinned host key line for Host/Port)
+#   SSH_KNOWN_HOSTS_FINGERPRINT   (e.g. SHA256:....) — optional but recommended
+#   DEPLOY_PATH                  (absolute web root, e.g. /home/<user>/domains/<domain>/public_html)
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '.github/**'
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-deploy:
+    name: build -> rsync -> public_html
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build static site
+        run: |
+          set -o pipefail
+          # TanStack's built-in SPA prerender spins a loopback preview server
+          # that is unreliable in CI; tolerate its failure and assert the
+          # artifacts we actually need. We render the shell ourselves next.
+          STATIC_HOST=1 bun run build 2>&1 | tail -20 || true
+          test -f dist/server/server.js || { echo "::error::missing dist/server/server.js"; exit 1; }
+          test -d dist/client/assets  || { echo "::error::missing dist/client/assets"; exit 1; }
+
+      - name: Render SPA shell -> index.html
+        run: bun scripts/render-shell.mjs
+
+      - name: Stage deploy root
+        run: |
+          set -euo pipefail
+          test -f dist/client/index.html || { echo "::error::missing dist/client/index.html"; exit 1; }
+          cp .htaccess dist/client/.htaccess
+          echo "--- deploy root ---"
+          ls -la dist/client
+
+      - name: Check required secrets
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for v in SSH_HOST SSH_PORT SSH_USER SSH_PRIVATE_KEY DEPLOY_PATH; do
+            if [ -z "${!v:-}" ]; then missing="$missing $v"; fi
+          done
+          if [ -n "$missing" ]; then echo "::error::missing secrets:$missing"; exit 1; fi
+          echo "all required secrets are present"
+
+      - name: Guard - deploy path is a public_html web root
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          p="${DEPLOY_PATH%/}"
+          case "$p" in
+            */public_html) ;;
+            *) echo "::error::DEPLOY_PATH must end with /public_html (got: $p)"; exit 1 ;;
+          esac
+          echo "guard ok: $p"
+
+      - name: Install deploy SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_KNOWN_HOSTS_FINGERPRINT: ${{ secrets.SSH_KNOWN_HOSTS_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          PORT="${SSH_PORT:-65002}"
+          if [ -n "${SSH_KNOWN_HOSTS:-}" ]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "$PORT" -H "$SSH_HOST" > ~/.ssh/known_hosts 2>/dev/null || true
+          fi
+
+          if [ -n "${SSH_KNOWN_HOSTS_FINGERPRINT:-}" ]; then
+            if ! ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $2}' | grep -qx "$SSH_KNOWN_HOSTS_FINGERPRINT"; then
+              echo "::error::SSH host key fingerprint mismatch - refusing to deploy."
+              ssh-keygen -lf ~/.ssh/known_hosts || true
+              exit 1
+            fi
+          fi
+
+          cat > ~/.ssh/config <<EOF
+          Host o2go
+            HostName $SSH_HOST
+            Port $PORT
+            User $SSH_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            StrictHostKeyChecking yes
+          EOF
+          chmod 600 ~/.ssh/config
+
+      - name: Verify SSH
+        run: ssh o2go 'echo "connected as $(whoami)"'
+
+      - name: Deploy (rsync dist/client -> public_html)
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          rsync -az --delete --no-times --omit-dir-times --itemize-changes \
+            -e "ssh -F $HOME/.ssh/config" \
+            dist/client/ "o2go:${DEPLOY_PATH%/}/"
+
+      - name: Verify over SSH (files + index hash)
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          P="${DEPLOY_PATH%/}"
+          ssh o2go "test -f '$P/index.html' && echo 'index.html present' || (echo '::error::index.html missing'; exit 1)"
+          ssh o2go "echo \"assets: \$(ls '$P/assets' | wc -l)\""
+          a=$(sha256sum dist/client/index.html | cut -d' ' -f1)
+          b=$(ssh o2go "sha256sum '$P/index.html' | cut -d' ' -f1")
+          printf 'repo=%s\nserver=%s\n' "$a" "$b"
+          [ "$a" = "$b" ] || { echo "::error::index.html hash mismatch"; exit 1; }
+          echo "OK - deployed index.html matches the build."
