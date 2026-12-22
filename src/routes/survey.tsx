@@ -14,7 +14,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
-import { brandName, money, store } from "@/lib/catalog";
+import { brandName, money, store, useCatalogVersion } from "@/lib/catalog";
 import { useCart } from "@/components/site/cart";
 import {
   answerNotices,
@@ -62,6 +62,7 @@ const freshAnswers = (): QuizAnswers => ({ picks: {}, contact: { ...emptyAnswers
 type ContactKey = keyof QuizAnswers["contact"];
 
 function Survey() {
+  useCatalogVersion();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswers>(freshAnswers);
   const [errors, setErrors] = useState<ContactErrors>({});

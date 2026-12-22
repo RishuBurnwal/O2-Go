@@ -1,56 +1,42 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 
+import { AdminPage, Panel } from "@/components/admin/AdminPage";
+import { StatusPill, Toast, money, useToastMessage } from "@/components/admin/AdminShell";
 import { useAdminAuth } from "@/components/admin/AdminAuth";
-import {
-  AdminShell,
-  StatusPill,
-  Toast,
-  TONE_TEXT,
-  formatDate,
-  money,
-  statusTone,
-  useToastMessage,
-} from "@/components/admin/AdminShell";
 import { adminFetch, AdminApiError } from "@/lib/admin-client";
-import type { AdminOrder, AdminProduct, AdminAccessory, AdminUser } from "@/lib/admin-types";
+import type { AdminDashboardMetrics, AdminLead, AdminOrder } from "@/lib/admin-types";
 
 export const Route = createFileRoute("/admin/dashboard")({
   component: AdminDashboard,
 });
 
-type Stats = {
-  orders: AdminOrder[];
-  products: AdminProduct[];
-  accessories: AdminAccessory[];
-  users: AdminUser[];
-};
-
 function AdminDashboard() {
-  const { username, signOut } = useAdminAuth();
-  const [stats, setStats] = useState<Stats | null>(null);
+  const { can } = useAdminAuth();
+  const [metrics, setMetrics] = useState<AdminDashboardMetrics | null>(null);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [leads, setLeads] = useState<AdminLead[]>([]);
   const [error, setError] = useState("");
   const { message, tone, show } = useToastMessage();
 
   const load = useCallback(async () => {
     try {
-      const [ordersRes, productsRes, accessoriesRes, usersRes] = await Promise.all([
-        adminFetch<{ orders: AdminOrder[] }>("/api/admin/orders"),
-        adminFetch<{ products: AdminProduct[] }>("/api/admin/products"),
-        adminFetch<{ accessories: AdminAccessory[] }>("/api/admin/accessories"),
-        adminFetch<{ users: AdminUser[] }>("/api/admin/users"),
+      const metricsRes = await adminFetch<{ metrics: AdminDashboardMetrics }>("/api/admin/dashboard");
+      setMetrics(metricsRes.metrics);
+      // Secondary panels are optional: roles without their permission skip them.
+      const canOrders = can("orders.view");
+      const canLeads = can("leads.view");
+      const [ordersRes, leadsRes] = await Promise.all([
+        canOrders ? adminFetch<{ orders: AdminOrder[] }>("/api/admin/orders") : Promise.resolve({ orders: [] }),
+        canLeads ? adminFetch<{ leads: AdminLead[] }>("/api/admin/leads") : Promise.resolve({ leads: [] }),
       ]);
-      setStats({
-        orders: ordersRes.orders,
-        products: productsRes.products,
-        accessories: accessoriesRes.accessories,
-        users: usersRes.users,
-      });
+      setOrders(ordersRes.orders);
+      setLeads(leadsRes.leads ?? []);
       setError("");
     } catch (err) {
       setError(err instanceof AdminApiError ? err.message : "Could not load dashboard.");
     }
-  }, []);
+  }, [can]);
 
   useEffect(() => {
     void load();
@@ -62,29 +48,56 @@ function AdminDashboard() {
       .catch(() => show("Refresh failed", "error"));
   };
 
-  const orders = stats?.orders ?? [];
-  const green = orders.filter((o) => statusTone(o.status) === "green").length;
-  const yellow = orders.filter((o) => statusTone(o.status) === "yellow").length;
-  const red = orders.filter((o) => statusTone(o.status) === "red").length;
-  const revenue = orders
-    .filter((o) => statusTone(o.status) === "green")
-    .reduce((sum, o) => sum + o.totalCents, 0);
+  const o = metrics?.orders ?? null;
+  const counts = metrics?.counts ?? {};
 
   const cards = [
-    { label: "Total orders", value: String(orders.length), sub: `${green} confirmed · ${yellow} pending · ${red} failed` },
-    { label: "Confirmed revenue", value: money(revenue), sub: "Confirmed / shipped / delivered" },
-    { label: "Products", value: String(stats?.products.length ?? 0), sub: "Portable + home concentrators" },
-    { label: "Accessories", value: String(stats?.accessories.length ?? 0), sub: "Compatible attachments" },
-    { label: "Users", value: String(stats?.users.length ?? 0), sub: "Customer accounts" },
-  ];
+    {
+      label: "Orders",
+      value: o ? String(o.total) : "—",
+      sub: o ? `${o.confirmed} confirmed · ${o.pending} pending · ${o.cancelled + o.error} failed` : "Restricted",
+      to: "/admin/orders" as const,
+      show: Boolean(o),
+    },
+    {
+      label: "Confirmed revenue",
+      value: o ? money(o.revenueCents) : "—",
+      sub: "Confirmed / shipped / delivered",
+      to: "/admin/orders" as const,
+      show: Boolean(o),
+    },
+    {
+      label: "Pending prescriptions",
+      value: String(counts.rxPending ?? 0),
+      sub: `${counts.refundsPending ?? 0} pending refunds`,
+      to: "/admin/rx" as const,
+      show: can("rx.view"),
+    },
+    {
+      label: "Products",
+      value: String(counts.publishedProducts ?? 0),
+      sub: `${counts.products ?? 0} total in database`,
+      to: "/admin/products" as const,
+      show: can("catalog.view"),
+    },
+    {
+      label: "Need Help leads",
+      value: String(counts.leads ?? 0),
+      sub: `${counts.newLeads ?? 0} new to contact`,
+      to: "/admin/leads" as const,
+      show: can("leads.view"),
+    },
+    {
+      label: "Customers",
+      value: String(counts.users ?? 0),
+      sub: "Self-registered accounts",
+      to: "/admin/users" as const,
+      show: can("customers.view"),
+    },
+  ].filter((c) => c.show);
 
   return (
-    <AdminShell
-      title="Dashboard"
-      active="dashboard"
-      username={username ?? "admin"}
-      onSignOut={() => void signOut()}
-    >
+    <AdminPage title="Dashboard" active="dashboard">
       <Toast message={message} tone={tone} />
 
       {error && (
@@ -94,7 +107,11 @@ function AdminDashboard() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Live snapshot from the local SQLite database.</p>
+        <p className="text-sm text-muted-foreground">
+          Live snapshot from the store database —{" "}
+          <span className="font-semibold text-navy">{counts.publishedPosts ?? 0} published blog posts</span> ·{" "}
+          <span className="font-semibold text-navy">{counts.pendingReviews ?? 0} reviews pending</span>
+        </p>
         <button
           type="button"
           onClick={refresh}
@@ -104,85 +121,135 @@ function AdminDashboard() {
         </button>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {cards.map((card) => (
-          <div key={card.label} className="rounded-2xl border border-border bg-white p-4 shadow-sm">
+          <Link
+            key={card.label}
+            to={card.to}
+            className="rounded-2xl border border-border bg-white p-4 shadow-sm transition-colors hover:border-primary"
+          >
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
               {card.label}
             </p>
             <p className="mt-2 text-2xl font-extrabold text-navy">{card.value}</p>
             <p className="mt-1 text-xs text-muted-foreground">{card.sub}</p>
-          </div>
+          </Link>
         ))}
       </div>
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-success/40 bg-mint/60 p-4">
-          <p className="flex items-center gap-2 text-sm font-bold text-success">
-            <span className="size-2.5 rounded-full bg-success" /> Successful (green)
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-navy">{green}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Confirmed, shipped or delivered</p>
+      {o && (
+        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          <Panel title="Pipeline" description="Order state breakdown">
+            <ul className="divide-y divide-border text-sm">
+              {Object.entries(metrics?.byFulfillment ?? {}).map(([key, value]) => (
+                <li key={key} className="flex items-center justify-between px-4 py-2.5">
+                  <span className="capitalize text-muted-foreground">{key.replace(/_/g, " ")}</span>
+                  <span className="font-bold tabular-nums text-navy">{value}</span>
+                </li>
+              ))}
+              {Object.keys(metrics?.byFulfillment ?? {}).length === 0 && (
+                <li className="px-4 py-3 text-muted-foreground">No fulfillment data yet.</li>
+              )}
+            </ul>
+          </Panel>
+          <Panel title="Prescription status" description="Rx verification states">
+            <ul className="divide-y divide-border text-sm">
+              {Object.entries(metrics?.byRxStatus ?? {}).map(([key, value]) => (
+                <li key={key} className="flex items-center justify-between px-4 py-2.5">
+                  <span className="capitalize text-muted-foreground">{key.replace(/_/g, " ")}</span>
+                  <span className="font-bold tabular-nums text-navy">{value}</span>
+                </li>
+              ))}
+              {Object.keys(metrics?.byRxStatus ?? {}).length === 0 && (
+                <li className="px-4 py-3 text-muted-foreground">No prescription data yet.</li>
+              )}
+            </ul>
+          </Panel>
+          <Panel title="Payment status" description="Settlement breakdown">
+            <ul className="divide-y divide-border text-sm">
+              {Object.entries(metrics?.byPaymentStatus ?? {}).map(([key, value]) => (
+                <li key={key} className="flex items-center justify-between px-4 py-2.5">
+                  <span className="capitalize text-muted-foreground">{key.replace(/_/g, " ")}</span>
+                  <span className="font-bold tabular-nums text-navy">{value}</span>
+                </li>
+              ))}
+              {Object.keys(metrics?.byPaymentStatus ?? {}).length === 0 && (
+                <li className="px-4 py-3 text-muted-foreground">No payment data yet.</li>
+              )}
+            </ul>
+          </Panel>
         </div>
-        <div className="rounded-2xl border border-amber-400/60 bg-amber-50/70 p-4">
-          <p className="flex items-center gap-2 text-sm font-bold text-amber-700">
-            <span className="size-2.5 rounded-full bg-amber-500" /> Pending (yellow)
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-navy">{yellow}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Waiting for payment / bank transfer</p>
-        </div>
-        <div className="rounded-2xl border border-red-400/60 bg-red-50/70 p-4">
-          <p className="flex items-center gap-2 text-sm font-bold text-red-600">
-            <span className="size-2.5 rounded-full bg-red-500" /> Cancelled / error (red)
-          </p>
-          <p className="mt-1 text-2xl font-extrabold text-navy">{red}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Unsuccessful orders</p>
-        </div>
-      </div>
+      )}
 
-      <div className="mt-6 rounded-2xl border border-border bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-base font-extrabold text-navy">Recent orders</h2>
-          <Link to="/admin/orders" className="text-sm font-semibold text-primary hover:underline">
-            View all orders
-          </Link>
-        </div>
-        {orders.length === 0 ? (
-          <p className="p-6 text-sm text-muted-foreground">No orders recorded yet. Place a checkout order to see it here.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-canvas text-xs uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5">Order</th>
-                  <th className="px-4 py-2.5">Customer</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  <th className="px-4 py-2.5">Total</th>
-                  <th className="px-4 py-2.5">Placed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.slice(0, 8).map((order) => (
-                  <tr key={order.id} className="border-t border-border">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-navy">{order.reference}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-navy">{order.customerName || "—"}</p>
-                      <p className="text-xs text-muted-foreground">{order.customerEmail || "—"}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusPill status={order.status} />
-                    </td>
-                    <td className={`px-4 py-3 font-semibold tabular-nums ${TONE_TEXT[statusTone(order.status)]}`}>
-                      {money(order.totalCents)}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground">{formatDate(order.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="Recent orders"
+          description="Newest checkouts first"
+          action={
+            can("orders.view") ? (
+              <Link to="/admin/orders" className="text-sm font-semibold text-primary hover:underline">
+                View all
+              </Link>
+            ) : undefined
+          }
+        >
+          {orders.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">
+              No orders recorded yet. Place a checkout order to see it here.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {orders.slice(0, 6).map((order) => (
+                <li key={order.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-xs font-semibold text-navy">{order.reference}</p>
+                    <p className="truncate text-sm font-semibold text-navy">
+                      {order.customerName || "—"}
+                      <span className="ml-1 font-normal text-muted-foreground">{order.customerEmail}</span>
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <StatusPill status={order.status} />
+                    <span className="text-sm font-bold tabular-nums text-navy">{money(order.totalCents)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+
+        <Panel
+          title="Latest Need Help requests"
+          description="Leads from the storefront form"
+          action={
+            can("leads.view") ? (
+              <Link to="/admin/leads" className="text-sm font-semibold text-primary hover:underline">
+                View all
+              </Link>
+            ) : undefined
+          }
+        >
+          {leads.length === 0 ? (
+            <p className="p-6 text-sm text-muted-foreground">
+              No help requests yet. Customer submissions from the storefront appear here.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {leads.slice(0, 6).map((lead) => (
+                <li key={lead.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-navy">{lead.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {lead.topic} · {lead.phone || lead.email}
+                    </p>
+                  </div>
+                  <StatusPill status={lead.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
       </div>
-    </AdminShell>
+    </AdminPage>
   );
 }

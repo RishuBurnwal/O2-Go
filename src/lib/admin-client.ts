@@ -41,6 +41,10 @@ export async function adminFetch<T>(
     credentials: "same-origin",
     ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
   });
+  // The API slides the 30-minute idle window on every authenticated call and
+  // returns the replacement token; keep the browser copy in sync.
+  const refreshed = res.headers?.get?.("x-admin-token");
+  if (refreshed) setAdminToken(refreshed);
   let data: unknown = {};
   try {
     data = await res.json();

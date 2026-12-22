@@ -59,3 +59,7 @@ portable-oxygen-concentrator.csv
 *.njsproj
 *.sln
 *.sw?
+
+# Local agent tooling / build logs
+.claude/
+nl_build.txt

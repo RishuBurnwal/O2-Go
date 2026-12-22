@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Award, BadgeCheck, Headphones, Truck } from "lucide-react";
-import { brands, products } from "@/lib/catalog";
+import { brands, products, useCatalogVersion } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { SectionHeading } from "@/components/site/Section";
 import { CallBanner, Crumbs } from "@/components/site/Blocks";
@@ -11,6 +11,7 @@ export const Route = createFileRoute("/brands/")({
 });
 
 function Brands() {
+  useCatalogVersion();
   return (
     <>
       <section className="bg-linear-to-b from-sky to-background">

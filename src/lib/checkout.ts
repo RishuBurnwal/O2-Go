@@ -52,6 +52,8 @@ export type CheckoutPayload = {
   reference?: string;
   /** Shopper's chosen payment method id (e.g. "bank-transfer", "card-credit"). */
   paymentMethod?: string;
+  /** Applied coupon code, validated and priced again on the server. */
+  coupon?: string | null;
   lines: CheckoutLineInput[];
   contact: CheckoutContact;
   shipping: CheckoutShipping;

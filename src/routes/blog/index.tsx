@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Calendar, Clock, Mail, Sparkles } from "lucide-react";
-import { posts, store } from "@/lib/catalog";
+import { posts, store, useCatalogVersion } from "@/lib/catalog";
 import { Crumbs } from "@/components/site/Blocks";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,7 @@ const categories = ["All", "Oxygen Concentrators", "Travel & Lifestyle", "Using 
 type Category = (typeof categories)[number];
 
 function Blog() {
+  useCatalogVersion();
   const [active, setActive] = useState<Category>("All");
   const [email, setEmail] = useState("");
   const [newsletterError, setNewsletterError] = useState("");

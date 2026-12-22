@@ -1,5 +1,5 @@
 import { BadgeCheck, Star } from "lucide-react";
-import { reviews, type Review } from "@/lib/catalog";
+import { reviews, useCatalogVersion, type Review } from "@/lib/catalog";
 
 function Stars() {
   return (
@@ -42,6 +42,7 @@ function Row({ items }: { items: Review[] }) {
 }
 
 export function Reviews() {
+  useCatalogVersion();
   return (
     <section className="overflow-hidden bg-canvas py-16">
       <div className="container-x">

@@ -40,10 +40,25 @@ DirectoryIndex index.html
   # SQLite database files: never serve.
   RewriteRule \.(sqlite|sqlite3|sqlite-journal|sqlite-wal|sqlite-shm)$ - [F,L]
 
+  # PHP API front controller: every /api/* route goes to api/index.php.
+  RewriteRule ^api/index\.php$ - [L]
+  RewriteRule ^api(/.*)?$ api/index.php [L,QSA]
+
   # Real built files are served as-is.
   RewriteCond %{REQUEST_FILENAME} -f
   RewriteRule ^ - [L]
 
+  # Missing static assets must 404 — never fall through to index.html (that
+  # returns 200 text/html for a .js request and breaks module loading).
+  RewriteRule ^assets/ - [R=404,L]
+
   # Everything else is a client route.
   RewriteRule ^ index.html [L]
+</IfModule>
+
+# The HTML shell must always revalidate so new asset hashes are picked up.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache, must-revalidate"
+  </FilesMatch>
 </IfModule>

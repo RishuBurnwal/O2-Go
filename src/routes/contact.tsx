@@ -9,7 +9,7 @@ import {
   Phone,
   ShieldCheck,
 } from "lucide-react";
-import { store } from "@/lib/catalog";
+import { store, useCatalogVersion } from "@/lib/catalog";
 import { Crumbs } from "@/components/site/Blocks";
 import { ContactForm } from "@/components/site/ContactForm";
 
@@ -54,6 +54,7 @@ const steps = [
 ];
 
 function Contact() {
+  useCatalogVersion();
   return (
     <div className="container-x py-10">
       <Crumbs items={[{ label: "Contact Us" }]} />

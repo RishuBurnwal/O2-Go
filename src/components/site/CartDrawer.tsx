@@ -12,7 +12,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { attachmentOptions, money } from "@/lib/catalog";
+import { attachmentOptions, money, useCatalogVersion } from "@/lib/catalog";
 import { useCart, type LocationType } from "./cart";
 import { cn } from "@/lib/utils";
 import { useDialogA11y } from "./useDialogA11y";
@@ -27,6 +27,7 @@ const todayISO = () => {
 };
 
 export function CartDrawer() {
+  useCatalogVersion();
   const {
     isOpen,
     closeCart,

@@ -26,7 +26,7 @@ import {
   Wind,
 } from "lucide-react";
 import { toast } from "sonner";
-import { brandName, money, products, store } from "@/lib/catalog";
+import { brandName, hydrateCatalog, money, products, store, useCatalogVersion } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { SectionHeading } from "@/components/site/Section";
 import { Crumbs } from "@/components/site/Blocks";
@@ -35,7 +35,9 @@ import { useCart } from "@/components/site/cart";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/products/$slug")({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    // Wait for the DB catalog so products added/published in the admin panel resolve on direct URLs.
+    await hydrateCatalog();
     const product = products.find((p) => p.slug === params.slug);
     if (!product) throw notFound();
     return { product };
@@ -111,7 +113,10 @@ function IncludedItemIcon({ item }: { item: string }) {
 }
 
 function ProductPage() {
-  const { product: p } = Route.useLoaderData();
+  useCatalogVersion();
+  const { product: loaded } = Route.useLoaderData();
+  // Re-resolve from the live catalog so DB hydration updates pricing/copy.
+  const p = products.find((candidate) => candidate.slug === loaded.slug) ?? loaded;
   const { addProduct, openCart } = useCart();
   const [batteryId, setBatteryId] = useState(p.batteryOptions[0]?.id ?? "standard");
   const [img, setImg] = useState(0);

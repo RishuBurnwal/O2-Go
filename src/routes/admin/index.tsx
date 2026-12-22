@@ -10,8 +10,8 @@ export const Route = createFileRoute("/admin/")({
 function AdminLogin() {
   const { ready, username, signIn } = useAdminAuth();
   const navigate = useNavigate();
-  const [user, setUser] = useState("admin");
-  const [password, setPassword] = useState("admin");
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -82,7 +82,7 @@ function AdminLogin() {
           </button>
         </form>
         <p className="mt-4 text-center text-xs text-muted-foreground">
-          Default login: <span className="font-mono font-semibold text-navy">admin / admin</span>
+          Staff accounts are issued by the owner. Customers sign in on the storefront.
         </p>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Check, X } from "lucide-react";
-import { brandName, money, products } from "@/lib/catalog";
+import { brandName, money, products, useCatalogVersion } from "@/lib/catalog";
 import { Crumbs, CallBanner } from "@/components/site/Blocks";
 import { cn } from "@/lib/utils";
 
@@ -20,6 +20,7 @@ const rows: { label: string; get: (p: (typeof products)[number]) => string; best
 ];
 
 function Compare() {
+  useCatalogVersion();
   const [sel, setSel] = useState(products.slice(0, 3).map((p) => p.slug));
   const [removing, setRemoving] = useState<string[]>([]);
   const [notice, setNotice] = useState("");

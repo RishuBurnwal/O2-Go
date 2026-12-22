@@ -1,11 +1,12 @@
 import { createFileRoute, notFound, Link } from "@tanstack/react-router";
-import { brands, products } from "@/lib/catalog";
+import { brands, hydrateCatalog, products, useCatalogVersion } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { SectionHeading } from "@/components/site/Section";
 import { CallBanner, Crumbs } from "@/components/site/Blocks";
 
 export const Route = createFileRoute("/brands/$slug")({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    await hydrateCatalog();
     const brand = brands.find((b) => b.slug === params.slug);
     if (!brand) throw notFound();
     return { brand };
@@ -21,7 +22,10 @@ export const Route = createFileRoute("/brands/$slug")({
 });
 
 function BrandPage() {
-  const { brand } = Route.useLoaderData();
+  useCatalogVersion();
+  const { brand: loaded } = Route.useLoaderData();
+  // Re-resolve from the live catalog so DB hydration updates the copy.
+  const brand = brands.find((b) => b.slug === loaded.slug) ?? loaded;
   const items = products.filter((p) => p.brand === brand.slug);
   return (
     <>

@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { Phone, Scale, Tag, Truck, PackageCheck, Lock, Plus } from "lucide-react";
 import { useState } from "react";
 const support = { url: "/images/support-specialist.jpg" };
-import { faqs, store } from "@/lib/catalog";
+import { faqs, store, useCatalogVersion } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 export function TrustStrip({ className }: { className?: string }) {
@@ -25,6 +25,7 @@ export function TrustStrip({ className }: { className?: string }) {
 }
 
 export function CallBanner() {
+  useCatalogVersion();
   return (
     <section className="container-x py-16">
       <div className="relative grid overflow-hidden rounded-3xl bg-navy text-navy-foreground md:grid-cols-[1.3fr_1fr]">
@@ -49,6 +50,7 @@ export function CallBanner() {
 }
 
 export function FaqGrid() {
+  useCatalogVersion();
   const [open, setOpen] = useState<number | null>(0);
   return (
     <div className="grid gap-4 md:grid-cols-2">

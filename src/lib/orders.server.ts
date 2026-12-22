@@ -1,5 +1,5 @@
 /**
- * Server-only booking helper: write a validated checkout order into SQLite.
+ * Server-only booking helper: write a validated checkout order into the store database.
  *
  * Payment status drives the order status automatically:
  *  - bank transfer / awaiting payment -> `pending`

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { money, store } from "@/lib/catalog";
+import { money, store, useCatalogVersion } from "@/lib/catalog";
 import { newReference, type CheckoutLineInput, type CheckoutPayload } from "@/lib/checkout";
 import { US_STATES, isUSStateAbbr, stateLabel } from "@/lib/us-states";
 import { useCart, type LocationType } from "./cart";
@@ -47,8 +47,16 @@ const PAY_METHODS: { id: PayMethod; label: string; icon: typeof CreditCard }[] =
   { id: "bank-transfer", label: "Bank Transfer", icon: Landmark },
 ];
 
-/** Demo coupon table — percentage off the subtotal. */
+/** Fallback coupon table — percentage off the subtotal when config is unavailable. */
 const COUPONS: Record<string, number> = { O2GO10: 0.1, WELCOME15: 0.15, SAVE20: 0.2 };
+
+type ServerCoupon = {
+  code: string;
+  kind: "percent" | "fixed";
+  value: number;
+  minSubtotalCents: number;
+  maxDiscountCents: number | null;
+};
 
 type Fields = {
   email: string;
@@ -212,6 +220,7 @@ type PayPalSdk = {
 };
 
 export function CheckoutForm() {
+  useCatalogVersion();
   const {
     lines,
     total,
@@ -254,7 +263,11 @@ export function CheckoutForm() {
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(null);
   const [couponError, setCouponError] = useState("");
   // Payment config is owned by the server (see /api/checkout/config).
-  const [config, setConfig] = useState<{ demo: boolean; clientId: string | null } | null>(null);
+  const [config, setConfig] = useState<{
+    demo: boolean;
+    clientId: string | null;
+    coupons?: ServerCoupon[];
+  } | null>(null);
   const [configFailed, setConfigFailed] = useState(false);
   const [configAttempt, setConfigAttempt] = useState(0);
 
@@ -283,7 +296,30 @@ export function CheckoutForm() {
 
   /* ------------------------------ pricing -------------------------------- */
   const subtotal = total;
-  const discount = appliedCoupon ? Math.round(subtotal * (COUPONS[appliedCoupon] ?? 0)) : 0;
+  const activeCoupons: ServerCoupon[] =
+    config?.coupons && config.coupons.length > 0
+      ? config.coupons
+      : Object.entries(COUPONS).map(([code, rate]) => ({
+          code,
+          kind: "percent" as const,
+          value: Math.round(rate * 100),
+          minSubtotalCents: 0,
+          maxDiscountCents: null,
+        }));
+  const couponRule = appliedCoupon
+    ? activeCoupons.find((c) => c.code === appliedCoupon)
+    : undefined;
+  const discountCents =
+    couponRule && Math.round(subtotal * 100) >= couponRule.minSubtotalCents
+      ? Math.min(
+          couponRule.kind === "percent"
+            ? Math.round(Math.round(subtotal * 100) * (couponRule.value / 100))
+            : Math.round(couponRule.value * 100),
+          couponRule.maxDiscountCents ?? Number.MAX_SAFE_INTEGER,
+          Math.round(subtotal * 100),
+        )
+      : 0;
+  const discount = Math.round(discountCents / 100);
   const shippingFee = fields.method === "expedited" ? EXPEDITED_SHIPPING : 0;
   const grandTotal = Math.max(0, subtotal - discount + shippingFee);
 
@@ -295,10 +331,25 @@ export function CheckoutForm() {
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error("config"))))
       .then((data: unknown) => {
         if (cancelled) return;
-        const value = data as { demo?: unknown; clientId?: unknown };
+        const value = data as {
+          demo?: unknown;
+          clientId?: unknown;
+          coupons?: ServerCoupon[];
+        };
         setConfig({
           demo: value.demo === true,
           clientId: typeof value.clientId === "string" && value.clientId ? value.clientId : null,
+          ...(Array.isArray(value.coupons)
+            ? {
+                coupons: value.coupons.filter(
+                  (c): c is ServerCoupon =>
+                    Boolean(c) &&
+                    typeof c.code === "string" &&
+                    (c.kind === "percent" || c.kind === "fixed") &&
+                    Number.isFinite(c.value),
+                ),
+              }
+            : {}),
         });
       })
       .catch(() => {
@@ -335,6 +386,7 @@ export function CheckoutForm() {
     sessionId: sessionIdRef.current,
     reference: orderRef.current,
     paymentMethod: payMethodRef.current,
+    ...(appliedCoupon ? { coupon: appliedCoupon } : {}),
     lines: buildPayloadLines(),
     contact: {
       email: source.email.trim(),
@@ -530,14 +582,22 @@ export function CheckoutForm() {
       setCouponError("Enter a coupon code.");
       return;
     }
-    if (code in COUPONS) {
-      setAppliedCoupon(code);
-      setCouponError("");
-      toast.success(`Coupon ${code} applied`);
-    } else {
+    const rule = activeCoupons.find((c) => c.code === code);
+    if (!rule) {
       setAppliedCoupon(null);
       setCouponError("That coupon code is not valid.");
+      return;
     }
+    if (Math.round(subtotal * 100) < rule.minSubtotalCents) {
+      setAppliedCoupon(null);
+      setCouponError(
+        `Spend at least ${money(rule.minSubtotalCents / 100)} to use ${code}.`,
+      );
+      return;
+    }
+    setAppliedCoupon(code);
+    setCouponError("");
+    toast.success(`Coupon ${code} applied`);
   };
 
   // Real PayPal Buttons (only when a public client id is configured).
@@ -1488,10 +1548,12 @@ export function CheckoutForm() {
                 {couponError}
               </p>
             )}
-            {appliedCoupon && (
+            {appliedCoupon && couponRule && (
               <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-success">
                 <CircleCheck className="size-4" /> {appliedCoupon} applied —{" "}
-                {Math.round((COUPONS[appliedCoupon] ?? 0) * 100)}% off
+                {couponRule.kind === "percent"
+                  ? `${couponRule.value}% off`
+                  : `${money(couponRule.value)} off`}
                 <button
                   type="button"
                   onClick={() => {

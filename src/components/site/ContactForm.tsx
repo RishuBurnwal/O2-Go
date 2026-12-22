@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { CircleCheck, Clock, Mail, Phone, Send, ShieldCheck } from "lucide-react";
-import { store } from "@/lib/catalog";
+import { store, useCatalogVersion } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 
 const topics = [
@@ -62,10 +62,13 @@ function validateAll(fields: Fields): Errors {
 }
 
 export function ContactForm() {
+  useCatalogVersion();
   const [fields, setFields] = useState<Fields>(emptyFields);
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState(false);
   const [reference, setReference] = useState("");
+  const [sending, setSending] = useState(false);
+  const [serverError, setServerError] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
 
   const update = <K extends keyof Fields>(key: K, value: Fields[K]) => {
@@ -96,13 +99,43 @@ export function ContactForm() {
       return;
     }
 
-    const random = Math.random()
-      .toString(36)
-      .replace(/[^a-z0-9]/g, "")
-      .slice(0, 5)
-      .toUpperCase();
-    setReference(`O2G-${new Date().getFullYear()}-${random}`);
-    setSent(true);
+    void send();
+  };
+
+  const send = async () => {
+    setSending(true);
+    setServerError("");
+    try {
+      const res = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: fields.name.trim(),
+          email: fields.email.trim(),
+          phone: fields.phone.trim(),
+          topic: fields.topic,
+          message: fields.message.trim(),
+          contactPreference: "email",
+          source: "contact-page",
+          pagePath: window.location.pathname,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        id?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setServerError(data.error ?? "Could not send your message. Please try again.");
+        return;
+      }
+      setReference(`O2G-LEAD-${String(data.id ?? 0).padStart(5, "0")}`);
+      setSent(true);
+    } catch {
+      setServerError("Network error — please check your connection and try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   const reset = () => {
@@ -110,6 +143,7 @@ export function ContactForm() {
     setErrors({});
     setReference("");
     setSent(false);
+    setServerError("");
   };
 
   if (sent) {
@@ -373,11 +407,21 @@ export function ContactForm() {
         </p>
         <button
           type="submit"
-          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-6 font-bold text-success-foreground hover:bg-success/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-success/40 focus-visible:ring-offset-2"
+          disabled={sending}
+          className="inline-flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-6 font-bold text-success-foreground hover:bg-success/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-success/40 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Send className="size-4" /> Send message
+          <Send className="size-4" /> {sending ? "Sending…" : "Send message"}
         </button>
       </div>
+
+      {serverError && (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl border border-highlight/40 bg-highlight/10 px-4 py-3 text-sm font-semibold text-highlight"
+        >
+          {serverError}
+        </p>
+      )}
 
       <p className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground">
         <Mail className="size-4 text-primary" />

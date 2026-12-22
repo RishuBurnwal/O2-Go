@@ -9,12 +9,14 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { type ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
+import { catalogVersion, hydrateCatalog, subscribeCatalog } from "@/lib/catalog";
 import appCss from "../styles.css?url";
 import { Header } from "../components/site/Header";
 import { Footer } from "../components/site/Footer";
 import { CartProvider } from "../components/site/cart";
+import { CustomerAuthProvider } from "../components/site/CustomerAuth";
 import { CartDrawer } from "../components/site/CartDrawer";
 import { AddOnsModal } from "../components/site/AddOnsModal";
 import { DuplicatePrompt } from "../components/site/DuplicatePrompt";
@@ -139,6 +141,12 @@ function RootComponent() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
 
+  // Re-render the storefront whenever the DB-backed catalog hydrates/refreshes.
+  useSyncExternalStore(subscribeCatalog, catalogVersion, catalogVersion);
+  useEffect(() => {
+    if (!isAdmin) void hydrateCatalog();
+  }, [isAdmin]);
+
   if (isAdmin) {
     return (
       <QueryClientProvider client={queryClient}>
@@ -152,17 +160,19 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <CartProvider>
-        <SmoothScroll />
-        <Header />
-        <main>
-          <Outlet />
-        </main>
-        <FaqSection />
-        <Footer />
-        <CartDrawer />
-        <AddOnsModal />
-        <DuplicatePrompt />
-        <Toaster position="top-center" />
+        <CustomerAuthProvider>
+          <SmoothScroll />
+          <Header />
+          <main>
+            <Outlet />
+          </main>
+          <FaqSection />
+          <Footer />
+          <CartDrawer />
+          <AddOnsModal />
+          <DuplicatePrompt />
+          <Toaster position="top-center" />
+        </CustomerAuthProvider>
       </CartProvider>
     </QueryClientProvider>
   );

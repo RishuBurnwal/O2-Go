@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS products (
   -- SOP catalog extensions
   status ENUM('draft','published','archived') NOT NULL DEFAULT 'published',
   requires_rx TINYINT(1) NOT NULL DEFAULT 1,
-  inventory_behavior ENUM('supplier_on_demand','in_stock','backorder') NOT NULL DEFAULT 'supplier_on_demand',
+  inventory_behavior ENUM('supplier_on_demand','in_stock','backorder','preorder','discontinued') NOT NULL DEFAULT 'supplier_on_demand',
   stock_status ENUM('available','lead_time','backorder','unavailable') NOT NULL DEFAULT 'available',
   purchase_limit INT NULL,
   supplier_ref VARCHAR(120) NOT NULL DEFAULT '',

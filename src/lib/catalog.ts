@@ -1,3 +1,10 @@
+// Runtime storefront catalog.
+//
+// The arrays below are seeded from generated data so the site still renders
+// offline / before hydration, then replaced in place by `applyCatalog()` once
+// `/api/catalog` responds. Everything is mutated in place so existing imports
+// (`import { products } from "@/lib/catalog"`) stay live.
+import { useSyncExternalStore } from "react";
 import { productSeeds, type BatteryOption } from "./products";
 import { generatedAccessories } from "./generated-accessories";
 
@@ -73,25 +80,32 @@ const shortName = (name: string) => name.replace(/\s+Portable Oxygen Concentrato
 const fitsFor = (slug: string) =>
   generatedAccessories.filter((a) => a.fits.includes(slug)).map((a) => a.id);
 
-export const products: Product[] = productSeeds.map((seed) => {
-  const name = shortName(seed.name);
-  const brandLabel =
-    {
-      inogen: "Inogen",
-      oxygo: "OxyGo",
-      caire: "CAIRE",
-      philips: "Philips Respironics",
-      arya: "ARYA",
-    }[seed.brand] ?? seed.brand;
+const brandLabels: Record<string, string> = {
+  inogen: "Inogen",
+  oxygo: "OxyGo",
+  caire: "CAIRE",
+  philips: "Philips Respironics",
+  arya: "ARYA",
+};
+
+const modelFromName = (name: string, brand: string) => {
+  const brandLabel = brandLabels[brand] ?? brand;
   const cleanName = name.replace(/[®™]/g, "").replace(/\s+/g, " ").trim();
-  const model = cleanName.toLowerCase().startsWith(brandLabel.toLowerCase())
+  return cleanName.toLowerCase().startsWith(brandLabel.toLowerCase())
     ? cleanName.slice(brandLabel.length).trim()
     : cleanName;
+};
+
+const normalizeBattery = (battery: string) =>
+  /^\d+(\.\d+)?\s*(hour|hr|minute|min)\b/i.test(battery) ? `Up to ${battery}` : battery;
+
+export const products: Product[] = productSeeds.map((seed) => {
+  const name = shortName(seed.name);
   return {
     slug: seed.slug,
     name,
     fullName: seed.name,
-    model,
+    model: modelFromName(name, seed.brand),
     brand: seed.brand,
     type: seed.type,
     price: seed.price,
@@ -102,9 +116,7 @@ export const products: Product[] = productSeeds.map((seed) => {
     weight: seed.weight,
     settings: seed.settings,
     maxSetting: seed.maxSetting,
-    battery: /^\d+(\.\d+)?\s*(hour|hr|minute|min)\b/i.test(seed.battery)
-      ? `Up to ${seed.battery}`
-      : seed.battery,
+    battery: normalizeBattery(seed.battery),
     batteryHours: seed.batteryHours,
     warranty: seed.warranty,
     noise: seed.noise,
@@ -174,7 +186,7 @@ function includedAttachmentIds(slugs: string[]) {
     const box = p.included.join(" ").toLowerCase();
     for (const rule of BOX_RULES) {
       if (!rule.box.test(box)) continue;
-      for (const a of generatedAccessories) if (rule.name.test(a.name)) ids.add(a.id);
+      for (const a of accessories) if (rule.name.test(a.name)) ids.add(a.id);
     }
   }
   return ids;
@@ -260,6 +272,9 @@ export type Post = {
   read: string;
   image: string;
   excerpt: string;
+  body?: string;
+  seoTitle?: string;
+  seoDescription?: string;
 };
 export const posts: Post[] = [
   {
@@ -291,7 +306,9 @@ export const posts: Post[] = [
   },
 ];
 
-export const faqs = [
+export type Faq = { id?: number; productSlug?: string | null; q: string; a: string };
+
+export const faqs: Faq[] = [
   {
     q: "Do I need a prescription to order?",
     a: "Yes. Oxygen concentrators are prescription medical devices in the USA. You can place your order first and send your prescription afterwards — we'll help you every step.",
@@ -319,11 +336,13 @@ export const faqs = [
 ];
 
 export type Review = {
+  productSlug?: string | null;
   name: string;
   city: string;
   title: string;
   body: string;
   date: string;
+  rating?: number;
   verified?: boolean;
 };
 
@@ -405,3 +424,227 @@ export const reviews: Review[] = [
 
 export const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+/* -------------------------------------------------------------------------- */
+/*                         DB-driven runtime hydration                        */
+/* -------------------------------------------------------------------------- */
+
+type CatalogPayload = {
+  products?: Record<string, unknown>[];
+  accessories?: Record<string, unknown>[];
+  brands?: Record<string, unknown>[];
+  posts?: Record<string, unknown>[];
+  faqs?: Record<string, unknown>[];
+  reviews?: Record<string, unknown>[];
+  settings?: Record<string, unknown>;
+};
+
+const s = (v: unknown, fallback = "") =>
+  typeof v === "string" ? v : typeof v === "number" ? String(v) : fallback;
+const n = (v: unknown, fallback = 0) => {
+  const num = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(num) ? num : fallback;
+};
+const arr = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? (v as Record<string, unknown>[]) : [];
+const strList = (v: unknown): string[] =>
+  arr(v)
+    .map((x) => s(x))
+    .filter(Boolean);
+
+let version = 0;
+const listeners = new Set<() => void>();
+
+export const catalogVersion = () => version;
+export function subscribeCatalog(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/** Re-render the calling component whenever the DB catalog is applied. */
+export function useCatalogVersion(): number {
+  return useSyncExternalStore(subscribeCatalog, catalogVersion, catalogVersion);
+}
+
+function replaceInPlace<T>(target: T[], next: T[]) {
+  target.splice(0, target.length, ...next);
+}
+
+export function applyCatalog(payload: CatalogPayload) {
+  const apiProducts = arr(payload.products);
+  if (apiProducts.length > 0) {
+    const nextProducts: Product[] = apiProducts.map((raw) => {
+      const slug = s(raw["slug"]);
+      const seed = productBySlug(slug);
+      const fullName = s(raw["name"]);
+      const name = shortName(fullName);
+      const brand = s(raw["brand"]);
+      const batteryOptions = arr(raw["batteryOptions"]).map((o) => {
+        const opt = (o ?? {}) as Record<string, unknown>;
+        return {
+          id: s(opt["id"]),
+          label: s(opt["label"]),
+          price: n(opt["price"]),
+        };
+      });
+      const accessoryIds = strList(raw["accessoryIds"]);
+      const typeRaw = s(raw["type"]);
+      const type = (typeRaw === "Home" || typeRaw === "Accessory" ? typeRaw : "Portable") as Product["type"];
+      return {
+        slug,
+        name,
+        fullName,
+        model: seed?.model ?? modelFromName(name, brand),
+        brand,
+        type,
+        price: n(raw["price"]),
+        image: s(raw["image"]),
+        gallery: strList(raw["gallery"]),
+        tagline: s(raw["tagline"]),
+        description: stripHtml(s(raw["short"])) || s(raw["tagline"]),
+        weight: n(raw["weight"]),
+        settings: s(raw["settings"]),
+        maxSetting: n(raw["maxSetting"]),
+        battery: normalizeBattery(s(raw["battery"])),
+        batteryHours: n(raw["batteryHours"]),
+        warranty: s(raw["warranty"]),
+        noise: s(raw["noise"]),
+        faa: raw["faa"] === true,
+        sku: s(raw["sku"]),
+        rating: seed?.rating ?? 5,
+        reviewCount: seed?.reviewCount ?? 12,
+        included: strList(raw["included"]),
+        bestFor: strList(raw["bestFor"]),
+        dimensions: s(raw["dimensions"]),
+        accessories: accessoryIds.length > 0 ? accessoryIds : (seed?.accessories ?? []),
+        batteryOptions:
+          batteryOptions.length > 0
+            ? batteryOptions
+            : (seed?.batteryOptions ?? [{ id: "standard", label: "Standard Battery", price: n(raw["price"]) }]),
+        delivery: s(raw["delivery"]),
+        ...(seed?.badge ? { badge: seed.badge } : {}),
+      };
+    });
+    replaceInPlace(products, nextProducts);
+  }
+
+  const apiAccessories = arr(payload.accessories);
+  if (apiAccessories.length > 0) {
+    replaceInPlace(
+      accessories,
+      apiAccessories.map((raw) => ({
+        id: s(raw["id"]),
+        name: s(raw["name"]),
+        price: n(raw["price"]),
+        image: s(raw["image"]),
+        note: s(raw["note"]),
+        fits: strList(raw["fits"]),
+        included: raw["included"] === true,
+      })),
+    );
+  }
+
+  const apiBrands = arr(payload.brands);
+  if (apiBrands.length > 0) {
+    replaceInPlace(
+      brands,
+      apiBrands.map((raw) => ({
+        slug: s(raw["slug"]),
+        name: s(raw["name"]),
+        line: s(raw["line"]),
+        about: s(raw["about"]),
+        founded: s(raw["founded"]),
+        flagship: s(raw["flagship"]),
+      })),
+    );
+  }
+
+  const apiPosts = arr(payload.posts);
+  if (apiPosts.length > 0) {
+    replaceInPlace(
+      posts,
+      apiPosts.map((raw) => ({
+        slug: s(raw["slug"]),
+        title: s(raw["title"]),
+        category: s(raw["category"]),
+        date: s(raw["date"]),
+        read: s(raw["read"]),
+        image: s(raw["image"]),
+        excerpt: s(raw["excerpt"]),
+        body: s(raw["body"]),
+        seoTitle: s(raw["seoTitle"]),
+        seoDescription: s(raw["seoDescription"]),
+      })),
+    );
+  }
+
+  const apiFaqs = arr(payload.faqs);
+  if (apiFaqs.length > 0) {
+    replaceInPlace(
+      faqs,
+      apiFaqs.map((raw) => ({
+        id: n(raw["id"]),
+        productSlug: raw["productSlug"] ? s(raw["productSlug"]) : null,
+        q: s(raw["q"]),
+        a: s(raw["a"]),
+      })),
+    );
+  }
+
+  const apiReviews = arr(payload.reviews);
+  if (apiReviews.length > 0) {
+    replaceInPlace(
+      reviews,
+      apiReviews.map((raw) => ({
+        productSlug: raw["productSlug"] ? s(raw["productSlug"]) : null,
+        name: s(raw["name"]),
+        city: s(raw["city"]),
+        title: s(raw["title"]),
+        body: s(raw["body"]),
+        date: s(raw["date"]),
+        rating: n(raw["rating"], 5),
+        verified: raw["verified"] === true,
+      })),
+    );
+  }
+
+  const settings = payload.settings ?? {};
+  const contact = (settings["store.contact"] ?? {}) as Record<string, unknown>;
+  if (typeof contact["phone"] === "string" && contact["phone"]) {
+    store.phone = contact["phone"];
+    store.phoneHref =
+      typeof contact["phoneHref"] === "string" && contact["phoneHref"]
+        ? contact["phoneHref"]
+        : `tel:${contact["phone"].replace(/[^\d+]/g, "")}`;
+  }
+  if (typeof contact["email"] === "string" && contact["email"]) store.email = contact["email"];
+  if (typeof contact["name"] === "string" && contact["name"]) store.name = contact["name"];
+  if (typeof settings["store.address"] === "string" && settings["store.address"]) {
+    store.address = settings["store.address"];
+  }
+  const hours = strList(settings["store.hours"]);
+  if (hours.length > 0) replaceInPlace(store.hours, hours);
+  const bank = (settings["store.bank"] ?? {}) as Record<string, unknown>;
+  for (const key of Object.keys(store.bank) as (keyof typeof store.bank)[]) {
+    if (typeof bank[key] === "string" && bank[key]) store.bank[key] = bank[key] as string;
+  }
+
+  version += 1;
+  listeners.forEach((listener) => listener());
+}
+
+let hydratePromise: Promise<void> | null = null;
+
+/** Fetch `/api/catalog` once and apply it. Safe to call repeatedly. */
+export function hydrateCatalog(): Promise<void> {
+  if (hydratePromise) return hydratePromise;
+  hydratePromise = fetch("/api/catalog")
+    .then((res) => (res.ok ? res.json() : Promise.reject(new Error("catalog"))))
+    .then((data: CatalogPayload) => applyCatalog(data))
+    .catch(() => {
+      hydratePromise = null;
+    });
+  return hydratePromise;
+}

@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowRight, Check, ClipboardCheck, FileUp, Headphones, Phone, ShieldCheck, ShoppingCart, Sparkles, Truck, BatteryCharging } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, FileUp, Headphones, PackageSearch, Phone, ShieldCheck, ShoppingCart, Sparkles, Truck, BatteryCharging } from "lucide-react";
 const hero = { url: "/images/senior-couple-lake-oximeter.jpg" };
 const heroWords: { text: string; accent?: boolean }[] = [
   { text: "Portable" },
@@ -11,7 +11,7 @@ const heroWords: { text: string; accent?: boolean }[] = [
   { text: "and", accent: true },
   { text: "Travel", accent: true },
 ];
-import { brands, money, posts, products, store, brandName } from "@/lib/catalog";
+import { brands, money, posts, products, store, brandName, useCatalogVersion } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { IconBubble, SectionHeading } from "@/components/site/Section";
 import { CallBanner, TrustStrip } from "@/components/site/Blocks";
@@ -33,6 +33,7 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  useCatalogVersion();
   const portable = products.filter((p) => p.type === "Portable");
   return (
     <>
@@ -61,6 +62,7 @@ function Index() {
             <div className="mt-8 flex animate-fade-up flex-wrap gap-3" style={{ animationDelay: "640ms" }}>
               <Link to="/compare" className="inline-flex h-13 items-center gap-2 rounded-xl bg-primary px-7 font-semibold text-primary-foreground shadow-card hover:bg-primary/90">Compare Concentrators <ArrowRight className="size-4" /></Link>
               <a href={store.phoneHref} className="inline-flex h-13 items-center gap-2 rounded-xl border-2 border-primary/25 bg-background px-6 font-semibold text-primary hover:border-primary"><Phone className="size-4" /> Call {store.phone}</a>
+              <Link to="/order-status" className="inline-flex h-13 items-center gap-2 rounded-xl border-2 border-primary/25 bg-background px-6 font-semibold text-primary hover:border-primary"><PackageSearch className="size-4" /> Check Order Status</Link>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-navy">
               {["FAA-compliant models", "Prescription help", "Free US shipping"].map((t) => <li key={t} className="inline-flex items-center gap-1.5"><Check className="size-4 text-success" />{t}</li>)}
@@ -98,6 +100,10 @@ function Index() {
                 <p className="mt-2 max-w-[15rem] text-sm text-muted-foreground">{s.d}</p>
               </div>
             ))}
+          </div>
+          <div className="mt-10 flex flex-col items-center justify-center gap-3 text-center sm:flex-row">
+            <p className="text-sm font-medium text-muted-foreground">Already placed an order?</p>
+            <Link to="/order-status" className="inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-6 font-semibold text-primary-foreground shadow-card hover:bg-primary/90"><PackageSearch className="size-4" /> Check Order Status <ArrowRight className="size-4" /></Link>
           </div>
         </div>
       </section>

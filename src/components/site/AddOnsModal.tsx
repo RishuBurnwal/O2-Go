@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, PackagePlus, ShoppingBag, X } from "lucide-react";
-import { attachmentOptions, money } from "@/lib/catalog";
+import { attachmentOptions, money, useCatalogVersion } from "@/lib/catalog";
 import { useCart } from "./cart";
 import { cn } from "@/lib/utils";
 import { useDialogA11y } from "./useDialogA11y";
 
 export function AddOnsModal() {
+  useCatalogVersion();
   const { addonsOpen, closeAddons, addAccessory, cartSlugs } = useCart();
   const navigate = useNavigate();
   const [picked, setPicked] = useState<string[]>([]);

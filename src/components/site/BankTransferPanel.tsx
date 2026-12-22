@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy, Landmark } from "lucide-react";
 import { toast } from "sonner";
-import { store } from "@/lib/catalog";
+import { store, useCatalogVersion } from "@/lib/catalog";
 
 type Props = {
   /** Called when the shopper clicks "Proceed order". */
@@ -14,6 +14,7 @@ type Props = {
  * so nothing extra clutters the checkout form.
  */
 export function BankTransferPanel({ onProceed }: Props) {
+  useCatalogVersion();
   return (
     <div className="mt-4">
       <button
@@ -35,6 +36,7 @@ export function BankAccountDetails({
   orderRef: string;
   totalLabel: string;
 }) {
+  useCatalogVersion();
   const copy = async (label: string, value: string) => {
     try {
       await navigator.clipboard.writeText(value.replace(/\s+/g, ""));

@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import {
   ChevronDown,
   FileText,
+  Headphones,
   Mail,
   Menu,
   Newspaper,
   Phone,
   ShoppingCart,
   Sparkles,
+  UserRound,
   X,
 } from "lucide-react";
-import { brands, store } from "@/lib/catalog";
+import { brands, store, useCatalogVersion } from "@/lib/catalog";
 import { Logo } from "./Logo";
 import { useCart } from "./cart";
 
@@ -24,6 +26,7 @@ const nav = [
 ];
 
 export function Header() {
+  useCatalogVersion();
   const { count, openCart } = useCart();
   const [open, setOpen] = useState(false);
 
@@ -56,6 +59,13 @@ export function Header() {
             <Link to="/survey" className="inline-flex items-center gap-1.5 hover:text-primary">
               <Sparkles className="size-3.5" />
               Oxygen Quiz
+            </Link>
+            <Link
+              to="/account"
+              className="inline-flex items-center gap-1.5 font-semibold text-navy hover:text-primary"
+            >
+              <UserRound className="size-3.5" />
+              My Account
             </Link>
             <Link
               to="/contact"
@@ -126,11 +136,20 @@ export function Header() {
             <Phone className="size-5" />
           </a>
           <Link
-            to="/contact"
-            aria-label="Contact us"
+            to="/need-help"
+            aria-label="Need help"
+            title="Need help?"
             className="hidden size-10 place-items-center rounded-full text-navy hover:bg-sky sm:grid"
           >
             <Mail className="size-5" />
+          </Link>
+          <Link
+            to="/account"
+            aria-label="My account"
+            title="My account"
+            className="grid size-10 place-items-center rounded-full text-navy hover:bg-sky"
+          >
+            <UserRound className="size-5" />
           </Link>
           <button
             onClick={openCart}
@@ -189,6 +208,22 @@ export function Header() {
               >
                 <Mail className="size-5" aria-hidden="true" />
                 Contact Us
+              </Link>
+              <Link
+                to="/need-help"
+                onClick={() => setOpen(false)}
+                className="flex flex-col items-center gap-1.5 rounded-xl bg-sky p-3 text-center text-xs font-bold text-primary hover:bg-sky/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <Headphones className="size-5" aria-hidden="true" />
+                Need Help?
+              </Link>
+              <Link
+                to="/account"
+                onClick={() => setOpen(false)}
+                className="flex flex-col items-center gap-1.5 rounded-xl bg-sky p-3 text-center text-xs font-bold text-primary hover:bg-sky/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <UserRound className="size-5" aria-hidden="true" />
+                My Account
               </Link>
             </div>
 

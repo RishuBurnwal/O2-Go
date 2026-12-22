@@ -10,12 +10,35 @@ import { nitro } from "nitro/vite";
 // that can be served as plain files. Vercel and local dev are unaffected.
 const staticHost = process.env["STATIC_HOST"] === "1";
 
+// Shared hosting sits behind a CDN that caches /assets/* for a week. Rollup's
+// [hash] only reflects a chunk's own modules, so a chunk can keep its filename
+// while its dependencies change — stale cached JS then breaks client routing.
+// Adding a per-build id to every filename guarantees fresh URLs each deploy.
+const buildId = Date.now().toString(36);
+
 export default defineConfig({
   server: {
     host: "127.0.0.1",
     port: 8080,
     strictPort: true,
   },
+  ...(staticHost
+    ? {
+        environments: {
+          client: {
+            build: {
+              rollupOptions: {
+                output: {
+                  entryFileNames: `assets/[name]-[hash]-${buildId}.js`,
+                  chunkFileNames: `assets/[name]-[hash]-${buildId}.js`,
+                  assetFileNames: `assets/[name]-[hash]-${buildId}.[ext]`,
+                },
+              },
+            },
+          },
+        },
+      }
+    : {}),
   resolve: {
     alias: { "@": `${process.cwd()}/src` },
     dedupe: [

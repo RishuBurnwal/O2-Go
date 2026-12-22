@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
 import { ArrowRight, Check, RotateCcw, SlidersHorizontal, Sparkles, X } from "lucide-react";
-import { brandName, brands, money, products, type Product } from "@/lib/catalog";
+import { brandName, brands, money, products, useCatalogVersion, type Product } from "@/lib/catalog";
 import { ProductCard } from "@/components/site/ProductCard";
 import { Crumbs } from "@/components/site/Blocks";
 import { cn } from "@/lib/utils";
@@ -25,15 +25,17 @@ type GroupId = "brand" | "type" | "battery" | "weight" | "settings" | "feature";
 type Option = { id: string; label: string; test: (p: Product) => boolean };
 type Group = { id: GroupId; label: string; options: Option[] };
 
-const brandOptions: Option[] = brands
-  .filter((b) => products.some((p) => p.brand === b.slug))
-  .map((b) => ({ id: b.slug, label: b.name, test: (p) => p.brand === b.slug }));
+const brandOptions = (): Option[] =>
+  brands
+    .filter((b) => products.some((p) => p.brand === b.slug))
+    .map((b) => ({ id: b.slug, label: b.name, test: (p) => p.brand === b.slug }));
 
-const typeOptions: Option[] = [...new Set(products.map((p) => p.type))].map((t) => ({
-  id: t,
-  label: t,
-  test: (p) => p.type === t,
-}));
+const typeOptions = (): Option[] =>
+  [...new Set(products.map((p) => p.type))].map((t) => ({
+    id: t,
+    label: t,
+    test: (p) => p.type === t,
+  }));
 
 const batteryOptions: Option[] = [
   { id: "4h", label: "4+ hours", test: (p) => p.batteryHours >= 4 },
@@ -59,9 +61,9 @@ const featureOptions: Option[] = [
   { id: "six", label: "6 flow settings", test: (p) => p.maxSetting >= 6 },
 ];
 
-const groups: Group[] = [
-  { id: "brand", label: "Brand", options: brandOptions },
-  { id: "type", label: "Type", options: typeOptions },
+const buildGroups = (): Group[] => [
+  { id: "brand", label: "Brand", options: brandOptions() },
+  { id: "type", label: "Type", options: typeOptions() },
   { id: "battery", label: "Battery life", options: batteryOptions },
   { id: "weight", label: "Weight", options: weightOptions },
   { id: "settings", label: "Flow settings", options: settingOptions },
@@ -75,6 +77,8 @@ const groupMatches = (p: Product, group: Group, picked: string[]) =>
   picked.length === 0 || group.options.some((o) => picked.includes(o.id) && o.test(p));
 
 function Shop() {
+  useCatalogVersion();
+  const groups = buildGroups();
   const s = Route.useSearch();
   const nav = Route.useNavigate();
 

@@ -188,6 +188,6 @@ describe("Admin panel routes", () => {
     await waitFor(() => {
       expect(screen.getByText("alice@example.com")).toBeTruthy();
     });
-    expect(screen.getByRole("button", { name: /add user/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /add customer/i })).toBeTruthy();
   });
 });

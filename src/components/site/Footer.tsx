@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
-import { brands, store } from "@/lib/catalog";
+import { brands, store, useCatalogVersion } from "@/lib/catalog";
 import { Logo } from "./Logo";
 
 export function Footer() {
+  useCatalogVersion();
   return (
     <footer className="mt-8 bg-navy text-navy-foreground">
       <div className="container-x grid gap-10 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1.4fr]">
@@ -59,8 +60,23 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link to="/order-status" className="hover:text-navy-foreground">
+                Track Order
+              </Link>
+            </li>
+            <li>
+              <Link to="/need-help" className="hover:text-navy-foreground">
+                Need Help?
+              </Link>
+            </li>
+            <li>
               <Link to="/contact" className="hover:text-navy-foreground">
                 Contact Us
+              </Link>
+            </li>
+            <li>
+              <Link to="/account" className="hover:text-navy-foreground">
+                My Account
               </Link>
             </li>
             <li>Prescription Info</li>

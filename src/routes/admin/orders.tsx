@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useAdminAuth } from "@/components/admin/AdminAuth";
+import { AdminPage } from "@/components/admin/AdminPage";
 import {
-  AdminShell,
   STATUS_LABELS_UI,
   StatusPill,
   TONE_DOT,
@@ -15,7 +14,8 @@ import {
   statusTone,
   useToastMessage,
 } from "@/components/admin/AdminShell";
-import { adminFetch, AdminApiError } from "@/lib/admin-client";
+import { useAdminAuth } from "@/components/admin/AdminAuth";
+import { adminFetch, getAdminToken, AdminApiError } from "@/lib/admin-client";
 import { ORDER_STATUSES, type AdminOrder } from "@/lib/admin-types";
 
 export const Route = createFileRoute("/admin/orders")({
@@ -40,7 +40,6 @@ function matchesFilter(order: AdminOrder, filter: Filter): boolean {
 }
 
 function AdminOrders() {
-  const { username, signOut } = useAdminAuth();
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -49,6 +48,7 @@ function AdminOrders() {
   const [selected, setSelected] = useState<AdminOrder | null>(null);
   const [updating, setUpdating] = useState<number | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  const { can } = useAdminAuth();
   const { message, tone, show } = useToastMessage();
 
   const load = useCallback(async () => {
@@ -122,6 +122,40 @@ function AdminOrders() {
     }
   };
 
+  const changeFulfillment = async (order: AdminOrder, fulfillmentStatus: string) => {
+    setUpdating(order.id);
+    try {
+      const res = await adminFetch<{ order: AdminOrder }>(`/api/admin/orders/${order.id}`, {
+        method: "PATCH",
+        body: { fulfillmentStatus },
+      });
+      setOrders((current) => current.map((o) => (o.id === order.id ? res.order : o)));
+      if (selected?.id === order.id) setSelected(res.order);
+      show(`${order.reference} fulfillment → ${fulfillmentStatus}`);
+    } catch (err) {
+      show(err instanceof AdminApiError ? err.message : "Could not update fulfillment.", "error");
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const changeRxStatus = async (order: AdminOrder, rxStatus: string) => {
+    setUpdating(order.id);
+    try {
+      const res = await adminFetch<{ order: AdminOrder }>(`/api/admin/orders/${order.id}`, {
+        method: "PATCH",
+        body: { rxStatus },
+      });
+      setOrders((current) => current.map((o) => (o.id === order.id ? res.order : o)));
+      if (selected?.id === order.id) setSelected(res.order);
+      show(`${order.reference} prescription → ${rxStatus.replace(/_/g, " ")}`);
+    } catch (err) {
+      show(err instanceof AdminApiError ? err.message : "Could not update prescription status.", "error");
+    } finally {
+      setUpdating(null);
+    }
+  };
+
   const removeOrder = async (order: AdminOrder) => {
     try {
       await adminFetch(`/api/admin/orders/${order.id}`, { method: "DELETE" });
@@ -138,13 +172,31 @@ function AdminOrders() {
     setNoteDraft(order.notes);
   };
 
+  const exportCsv = async () => {
+    try {
+      const token = getAdminToken();
+      const res = await fetch("/api/admin/orders/export", {
+        credentials: "same-origin",
+        headers: token ? { "x-admin-token": token } : {},
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `o2go-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      show("Orders exported as CSV");
+    } catch {
+      show("Could not export orders.", "error");
+    }
+  };
+
   return (
-    <AdminShell
-      title="Orders"
-      active="orders"
-      username={username ?? "admin"}
-      onSignOut={() => void signOut()}
-    >
+    <AdminPage title="Orders" active="orders">
       <Toast message={message} tone={tone} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -182,6 +234,18 @@ function AdminOrders() {
           className="h-10 w-full max-w-xs rounded-xl border border-border bg-white px-3 text-sm text-navy outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
         />
       </div>
+
+      {can("orders.export") && (
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={() => void exportCsv()}
+            className="rounded-lg border border-border bg-white px-4 py-2 text-sm font-semibold text-navy hover:border-primary hover:text-primary"
+          >
+            Export CSV
+          </button>
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-semibold text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">
@@ -359,10 +423,59 @@ function AdminOrders() {
                 <dt className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Totals</dt>
                 <dd className="mt-1 text-sm text-navy">
                   Subtotal {money(selected.subtotalCents)}
+                  {(selected.discountCents ?? 0) > 0 && (
+                    <>
+                      <br />
+                      Discount −{money(selected.discountCents ?? 0)}
+                      {selected.couponCode ? ` (${selected.couponCode})` : ""}
+                    </>
+                  )}
                   <br />
                   Shipping {money(selected.shippingCents)}
                   <br />
                   <span className="font-bold">Total {money(selected.totalCents)}</span>
+                </dd>
+              </div>
+              <div className="rounded-xl bg-canvas p-3">
+                <dt className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Fulfillment</dt>
+                <dd className="mt-1">
+                  <select
+                    aria-label="Fulfillment status"
+                    value={selected.fulfillmentStatus ?? "unfulfilled"}
+                    onChange={(event) => void changeFulfillment(selected, event.target.value)}
+                    className="h-9 w-full rounded-lg border border-border bg-white px-2 text-sm font-semibold text-navy"
+                  >
+                    {["unfulfilled", "processing", "shipped", "delivered", "returned", "cancelled"].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </dd>
+              </div>
+              <div className="rounded-xl bg-canvas p-3">
+                <dt className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Prescription</dt>
+                <dd className="mt-1">
+                  <select
+                    aria-label="Prescription status"
+                    value={selected.rxStatus ?? "pending"}
+                    onChange={(event) => void changeRxStatus(selected, event.target.value)}
+                    className="h-9 w-full rounded-lg border border-border bg-white px-2 text-sm font-semibold text-navy"
+                  >
+                    {[
+                      "not_required",
+                      "pending",
+                      "approved",
+                      "rejected",
+                      "needs_clarification",
+                      "expired",
+                      "revoked",
+                    ].map((s) => (
+                      <option key={s} value={s}>
+                        {s.replace(/_/g, " ")}
+                      </option>
+                    ))}
+                  </select>
                 </dd>
               </div>
             </dl>
@@ -428,6 +541,6 @@ function AdminOrders() {
           </div>
         </div>
       )}
-    </AdminShell>
+    </AdminPage>
   );
 }

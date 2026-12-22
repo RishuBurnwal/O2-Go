@@ -15,11 +15,13 @@ import {
   Wind,
   Zap,
 } from "lucide-react";
-import { posts, store } from "@/lib/catalog";
+import { hydrateCatalog, posts, store, useCatalogVersion } from "@/lib/catalog";
 import { Crumbs } from "@/components/site/Blocks";
 
 export const Route = createFileRoute("/blog/$slug")({
-  loader: ({ params }) => {
+  loader: async ({ params }) => {
+    // Wait for the DB catalog so posts published from the admin panel resolve on direct URLs.
+    await hydrateCatalog();
     const post = posts.find((p) => p.slug === params.slug);
     if (!post) throw notFound();
     return { post };
@@ -177,7 +179,10 @@ function ShareButtons({ title }: { title: string }) {
 }
 
 function Article() {
-  const { post } = Route.useLoaderData();
+  useCatalogVersion();
+  const { post: loaded } = Route.useLoaderData();
+  // Re-resolve from the live catalog so DB hydration updates the article copy.
+  const post = posts.find((p) => p.slug === loaded.slug) ?? loaded;
   const takeaways = takeawaysByCategory[post.category] ?? fallbackTakeaways;
   const related = [
     ...posts.filter(
