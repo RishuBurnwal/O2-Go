@@ -36,6 +36,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Hostinger hPanel may pull the repo into public_html on push and briefly
+      # replace the built site with the source tree. Waiting two minutes lets
+      # that finish first, so our build + rsync (with --delete) restores the
+      # built site last and the restart step brings it back up.
+      - name: Wait for Hostinger git auto-deploy to settle
+        run: |
+          echo "Waiting 120s for any Hostinger hPanel auto-pull to finish..."
+          sleep 120
+          echo "wait complete"
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
