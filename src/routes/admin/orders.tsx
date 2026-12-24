@@ -174,8 +174,12 @@ function AdminOrders() {
 
   const exportCsv = async () => {
     try {
+      const params = new URLSearchParams();
+      if (filter !== "all") params.set("status", filter);
+      if (search.trim()) params.set("q", search.trim());
+      const qs = params.toString();
       const token = getAdminToken();
-      const res = await fetch("/api/admin/orders/export", {
+      const res = await fetch(`/api/admin/orders/export${qs ? `?${qs}` : ""}`, {
         credentials: "same-origin",
         headers: token ? { "x-admin-token": token } : {},
       });

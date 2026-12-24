@@ -17,6 +17,8 @@ const SETTING_LABELS: Record<string, string> = {
   "store.hours": "Support hours",
   "checkout.shipping": "Shipping options and prices",
   "seo.defaults": "Default SEO title and description",
+  "chat.ai": "AI chat assistant (provider, model, apiKey)",
+  "paypal.webhook_id": "PayPal webhook id",
 };
 
 function pretty(value: unknown): string {

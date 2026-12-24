@@ -352,6 +352,7 @@ export type AdminPermission =
   | "products.delete"
   | "accessories.view"
   | "accessories.edit"
+  | "accessories.delete"
   | "brands.view"
   | "brands.edit"
   | "brands.delete"
@@ -379,7 +380,8 @@ export type AdminPermission =
   | "finance.edit"
   | "settings.view"
   | "settings.edit"
-  | "audit.view";
+  | "audit.view"
+  | "team.view";
 
 export function hasPermission(permissions: string[] | null | undefined, permission: AdminPermission): boolean {
   if (!permissions || permissions.length === 0) return false;
@@ -393,6 +395,7 @@ export type RxDocument = {
   sizeBytes: number;
   scanStatus: string;
   uploadedAt: string;
+  hasFile?: boolean;
 };
 
 export type AdminRxCase = {

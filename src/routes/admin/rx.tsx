@@ -233,7 +233,19 @@ function AdminRxQueue() {
                   {selected.documents.map((doc) => (
                     <li key={doc.id} className="flex items-center justify-between gap-3">
                       <span className="truncate font-semibold">{doc.originalName || `Document #${doc.id}`}</span>
-                      <span className="shrink-0 text-xs text-muted-foreground">scan: {doc.scanStatus}</span>
+                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                        {doc.hasFile && (
+                          <a
+                            href={`/api/admin/rx-document/${doc.id}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-primary hover:underline"
+                          >
+                            Download
+                          </a>
+                        )}
+                        scan: {doc.scanStatus}
+                      </span>
                     </li>
                   ))}
                 </ul>

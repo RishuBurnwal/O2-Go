@@ -44,7 +44,15 @@ export type CheckoutDelivery = {
   giftMessage?: string;
 };
 
-export type CheckoutRx = { acknowledged: boolean; sendLater: boolean; fileName?: string };
+export type CheckoutRx = {
+  acknowledged: boolean;
+  sendLater: boolean;
+  fileName?: string;
+  objectKey?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  checksum?: string;
+};
 
 export type CheckoutPayload = {
   sessionId: string;

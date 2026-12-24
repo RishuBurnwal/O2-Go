@@ -148,6 +148,17 @@ export function NeedHelpForm() {
           contactPreference: fields.contactPreference,
           source: "need-help",
           pagePath: window.location.pathname,
+          attribution: (() => {
+            const p = new URLSearchParams(window.location.search);
+            return {
+              utmSource: p.get("utm_source") || "",
+              utmMedium: p.get("utm_medium") || "",
+              utmCampaign: p.get("utm_campaign") || "",
+              utmTerm: p.get("utm_term") || "",
+              utmContent: p.get("utm_content") || "",
+              referrer: document.referrer || "",
+            };
+          })(),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {

@@ -47,6 +47,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "products.delete",
     "accessories.view",
     "accessories.edit",
+    "accessories.delete",
     "brands.view",
     "brands.edit",
     "brands.delete",
@@ -75,6 +76,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "settings.view",
     "settings.edit",
     "audit.view",
+    "team.view",
   ],
   catalog: [
     "dashboard.view",
@@ -82,6 +84,7 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     "catalog.edit",
     "accessories.view",
     "accessories.edit",
+    "accessories.delete",
     "brands.view",
     "brands.edit",
     "brands.delete",

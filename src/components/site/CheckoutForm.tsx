@@ -202,7 +202,7 @@ function loadPaypalSdk(clientId: string): Promise<PayPalSdk | null> {
     script.async = true;
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(
       clientId,
-    )}&currency=USD&intent=authorize&components=buttons`;
+    )}&currency=USD&intent=capture&components=buttons`;
     script.onload = () => resolve(w.paypal ?? null);
     script.onerror = () => resolve(null);
     document.head.appendChild(script);
@@ -267,6 +267,13 @@ export function CheckoutForm() {
     demo: boolean;
     clientId: string | null;
     coupons?: ServerCoupon[];
+    shipping?: {
+      freeThresholdCents?: number;
+      flatRateCents?: number;
+      expeditedCents?: number;
+      label?: string;
+    };
+    bank?: { enabled?: boolean } & Record<string, unknown>;
   } | null>(null);
   const [configFailed, setConfigFailed] = useState(false);
   const [configAttempt, setConfigAttempt] = useState(0);
@@ -279,6 +286,13 @@ export function CheckoutForm() {
   if (!sessionIdRef.current) sessionIdRef.current = newSessionId();
   const orderRef = useRef("");
   if (!orderRef.current) orderRef.current = newReference();
+  // Metadata for a successfully uploaded prescription file (object storage).
+  const rxUploadRef = useRef<{
+    key: string;
+    mimeType: string;
+    sizeBytes: number;
+    checksum: string;
+  } | null>(null);
 
   const fieldsRef = useRef(fields);
   fieldsRef.current = fields;
@@ -291,6 +305,8 @@ export function CheckoutForm() {
   const paypalClientId = config && !config.demo ? (config.clientId ?? "") : "";
   const configLoading = config === null && !configFailed;
   const onlineSelected = payMethod !== "bank-transfer";
+  // Bank transfer is only offered when the admin-enabled `store.bank.enabled` flag is on.
+  const bankEnabled = config ? config.bank?.enabled !== false : true;
   const onlineAvailable = Boolean(paypalClientId);
   const submitting = status === "submitting";
 
@@ -320,8 +336,23 @@ export function CheckoutForm() {
         )
       : 0;
   const discount = Math.round(discountCents / 100);
-  const shippingFee = fields.method === "expedited" ? EXPEDITED_SHIPPING : 0;
+  // Shipping rates come from the admin-editable `checkout.shipping` setting.
+  const shipCfg = config?.shipping ?? {};
+  const subtotalCents = Math.round(subtotal * 100);
+  const standardShippingCents =
+    subtotalCents >= (shipCfg.freeThresholdCents ?? 0) ? 0 : (shipCfg.flatRateCents ?? 0);
+  const expeditedShippingCents = shipCfg.expeditedCents ?? EXPEDITED_SHIPPING * 100;
+  const shippingCents =
+    fields.method === "expedited" ? expeditedShippingCents : standardShippingCents;
+  const shippingFee = Math.round(shippingCents / 100);
   const grandTotal = Math.max(0, subtotal - discount + shippingFee);
+
+  // If the server disables bank transfer, fall back to the default card method.
+  useEffect(() => {
+    if (!bankEnabled && payMethodRef.current === "bank-transfer") {
+      setPayMethod("card-credit");
+    }
+  }, [bankEnabled]);
 
   // Fetch the authoritative demo/real state from the server on mount.
   useEffect(() => {
@@ -411,6 +442,14 @@ export function CheckoutForm() {
       acknowledged: source.acknowledged,
       sendLater: source.sendLater,
       ...(source.fileName ? { fileName: source.fileName } : {}),
+      ...(rxUploadRef.current
+        ? {
+            objectKey: rxUploadRef.current.key,
+            mimeType: rxUploadRef.current.mimeType,
+            sizeBytes: rxUploadRef.current.sizeBytes,
+            checksum: rxUploadRef.current.checksum,
+          }
+        : {}),
     },
   });
 
@@ -486,7 +525,10 @@ export function CheckoutForm() {
     return data.orderId;
   };
 
-  const runCapture = async (orderId: string, payload: CheckoutPayload): Promise<string> => {
+  const runCapture = async (
+    orderId: string,
+    payload: CheckoutPayload,
+  ): Promise<{ reference: string; amount: string }> => {
     const res = await fetch("/api/checkout/paypal/capture", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -494,12 +536,16 @@ export function CheckoutForm() {
     });
     const data = (await res.json()) as {
       status?: string;
+      reference?: string;
       amount?: { value?: string };
       message?: string;
     };
     if (!res.ok || data.status !== "COMPLETED")
       throw new Error(data.message ?? "We could not complete the payment.");
-    return data.amount?.value ?? "";
+    return {
+      reference: data.reference || orderRef.current,
+      amount: data.amount?.value ?? "",
+    };
   };
 
   const runBankTransfer = async (payload: CheckoutPayload): Promise<void> => {
@@ -535,8 +581,8 @@ export function CheckoutForm() {
     try {
       const payload = buildPayload(fieldsRef.current);
       const orderId = await runCreate(payload);
-      await runCapture(orderId, payload);
-      completeSuccess(orderId, payLabel(payMethodRef.current), false);
+      const captured = await runCapture(orderId, payload);
+      completeSuccess(captured.reference, payLabel(payMethodRef.current), false);
     } catch (error) {
       setStatus("error");
       setServerError(
@@ -616,8 +662,8 @@ export function CheckoutForm() {
             setStatus("submitting");
             setServerError("");
             try {
-              await runCapture(data.orderID, buildPayload(fieldsRef.current));
-              completeSuccess(data.orderID, payLabel(payMethodRef.current), false);
+              const captured = await runCapture(data.orderID, buildPayload(fieldsRef.current));
+              completeSuccess(captured.reference, payLabel(payMethodRef.current), false);
             } catch (error) {
               setStatus("error");
               setServerError(
@@ -687,7 +733,7 @@ export function CheckoutForm() {
           <p className="mt-2 text-muted-foreground">
             {order.bankTransfer
               ? "We have received your transfer details. Once our team verifies your payment, we will ship your order right away and keep you updated by email."
-              : "Your payment is authorized and will be charged after we verify your prescription. We will email you at every step of the way."}
+              : "Your payment is securely processed now. Your order ships after we verify your prescription. We will email you at every step of the way."}
           </p>
 
           <dl className="mt-6 space-y-2.5 rounded-xl border border-border bg-canvas p-4 text-sm">
@@ -1049,12 +1095,19 @@ export function CheckoutForm() {
                 />
                 Send it later
               </label>
-              <a
-                href={`mailto:${store.email}?subject=${encodeURIComponent("Prescription help — O2 Go")}`}
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent("o2go:open-chat", {
+                      detail: { message: "I need help with my prescription" },
+                    }),
+                  )
+                }
                 className="inline-flex h-[38px] shrink-0 cursor-pointer items-center gap-2 rounded-xl border-2 border-primary/25 px-3 text-sm font-semibold text-primary hover:border-primary"
               >
                 <HelpCircle className="size-4" /> Need help?
-              </a>
+              </button>
             </div>
           </fieldset>
 
@@ -1073,6 +1126,7 @@ export function CheckoutForm() {
                 accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
+                  rxUploadRef.current = null;
                   if (!file) {
                     update("fileName", "");
                     return;
@@ -1086,7 +1140,28 @@ export function CheckoutForm() {
                     setErrors((c) => ({ ...c, rxFile: "The file must be under 10 MB." }));
                     return;
                   }
+                  setErrors((c) => ({ ...c, rxFile: "" }));
                   update("fileName", file.name);
+                  // Upload the file bytes so the prescription can be stored and reviewed.
+                  const form = new FormData();
+                  form.append("file", file);
+                  void fetch("/api/rx/upload", { method: "POST", body: form })
+                    .then((res) => (res.ok ? res.json() : Promise.reject(new Error("upload"))))
+                    .then((data: { key?: string; mimeType?: string; sizeBytes?: number; checksum?: string }) => {
+                      if (!data.key) return;
+                      rxUploadRef.current = {
+                        key: data.key,
+                        mimeType: data.mimeType ?? file.type,
+                        sizeBytes: data.sizeBytes ?? file.size,
+                        checksum: data.checksum ?? "",
+                      };
+                    })
+                    .catch(() => {
+                      setErrors((c) => ({
+                        ...c,
+                        rxFile: "Could not upload the prescription file. Please try again.",
+                      }));
+                    });
                 }}
                 aria-invalid={Boolean(errors.rxFile)}
                 aria-describedby={describedBy(
@@ -1319,11 +1394,15 @@ export function CheckoutForm() {
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {(
               [
-                { value: "standard", title: "Standard", copy: "3–5 business days · Free" },
+                {
+                  value: "standard",
+                  title: "Standard",
+                  copy: `3–5 business days · ${standardShippingCents > 0 ? money(standardShippingCents / 100) : "Free"}`,
+                },
                 {
                   value: "expedited",
                   title: "Expedited",
-                  copy: `1–2 business days · ${money(EXPEDITED_SHIPPING)}`,
+                  copy: `1–2 business days · ${money(expeditedShippingCents / 100)}`,
                 },
               ] as const
             ).map((option) => {
@@ -1411,11 +1490,11 @@ export function CheckoutForm() {
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            Choose how you would like to pay. Bank transfer is verified manually by our team.
+            Choose how you would like to pay.{bankEnabled ? " Bank transfer is verified manually by our team." : ""}
           </p>
 
           <div className="mt-4 grid gap-2">
-            {PAY_METHODS.map((m) => {
+            {PAY_METHODS.filter((m) => m.id !== "bank-transfer" || bankEnabled).map((m) => {
               const active = payMethod === m.id;
               const Icon = m.icon;
               return (

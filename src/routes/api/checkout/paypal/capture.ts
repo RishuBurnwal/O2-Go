@@ -104,9 +104,9 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
         }
 
         try {
-          // Orders v2: authorize first, capture after Rx verification (later phase).
+          // Orders v2: capture the payment immediately.
           const res = await fetch(
-            `${paypalBase()}/v2/checkout/orders/${encodeURIComponent(orderId)}/authorize`,
+            `${paypalBase()}/v2/checkout/orders/${encodeURIComponent(orderId)}/capture`,
             {
               method: "POST",
               headers: {
@@ -126,9 +126,9 @@ export const Route = createFileRoute("/api/checkout/paypal/capture")({
           }
           const data = (await res.json()) as {
             status?: string;
-            purchase_units?: { payments?: { authorizations?: { id?: string }[] } }[];
+            purchase_units?: { payments?: { captures?: { id?: string }[] } }[];
           };
-          const authorizationId = data.purchase_units?.[0]?.payments?.authorizations?.[0]?.id ?? "";
+          const authorizationId = data.purchase_units?.[0]?.payments?.captures?.[0]?.id ?? "";
           const status = data.status ?? "";
           if (!authorizationId && status !== "COMPLETED") {
             await recordOrder(order, {

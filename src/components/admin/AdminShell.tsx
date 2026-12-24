@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   BarChart3,
   BookOpen,
+  Bot,
   Box,
   ChevronDown,
   CircleHelp,
@@ -28,6 +29,7 @@ import {
 } from "lucide-react";
 
 import { useAdminAuth } from "@/components/admin/AdminAuth";
+import { adminFetch } from "@/lib/admin-client";
 import {
   STATUS_LABELS,
   TONE_CLASS,
@@ -174,6 +176,7 @@ export type AdminSection =
   | "leads"
   | "users"
   | "team"
+  | "ai"
   | "settings"
   | "audit"
   | "profile";
@@ -228,6 +231,7 @@ const NAV: NavGroup[] = [
   {
     label: "System",
     items: [
+      { id: "ai", to: "/admin/ai", label: "AI Chatbot", icon: Bot, permission: "settings.view" },
       { id: "settings", to: "/admin/settings", label: "Store settings", icon: Cog, permission: "settings.view" },
       { id: "audit", to: "/admin/audit", label: "Audit log", icon: ScrollText, permission: "audit.view" },
       { id: "profile", to: "/admin/profile", label: "My account", icon: BookOpen },
@@ -260,11 +264,33 @@ export function AdminShell({
   onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [handoffCount, setHandoffCount] = useState(0);
   const { role, permissions, can } = useAdminAuth();
 
   useEffect(() => {
     setOpen(false);
   }, [active]);
+
+  // Global "agent needed" notification: poll pending AI chat handoffs.
+  useEffect(() => {
+    if (!can("settings.view")) return undefined;
+    let cancelled = false;
+    const poll = () => {
+      adminFetch<{ chats: unknown[] }>("/api/admin/ai-chats?status=handoff_requested")
+        .then((res) => {
+          if (!cancelled) setHandoffCount(Array.isArray(res.chats) ? res.chats.length : 0);
+        })
+        .catch(() => {
+          /* ignore */
+        });
+    };
+    poll();
+    const timer = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [can]);
 
   const visibleGroups = NAV.map((group) => ({
     ...group,
@@ -324,7 +350,15 @@ export function AdminShell({
                       }`}
                     >
                       <Icon className={`size-4 ${isActive ? "text-white" : "text-white/50 group-hover:text-white"}`} />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {item.id === "ai" && handoffCount > 0 && (
+                        <span
+                          title="Customers waiting for an agent"
+                          className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white"
+                        >
+                          {handoffCount}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

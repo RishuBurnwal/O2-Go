@@ -21,6 +21,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SurveyRouteImport } from './routes/survey'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAccessoriesRouteImport } from './routes/admin/accessories'
+import { Route as AdminAiRouteImport } from './routes/admin/ai'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminBrandsRouteImport } from './routes/admin/brands'
 import { Route as AdminCouponsRouteImport } from './routes/admin/coupons'
@@ -39,6 +40,7 @@ import { Route as AdminShipmentsRouteImport } from './routes/admin/shipments'
 import { Route as AdminTeamRouteImport } from './routes/admin/team'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as ApiCatalogRouteImport } from './routes/api/catalog'
+import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiLeadsRouteImport } from './routes/api/leads'
 import { Route as ApiOrderStatusRouteImport } from './routes/api/order-status'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
@@ -47,6 +49,7 @@ import { Route as BrandsIndexRouteImport } from './routes/brands/index'
 import { Route as BrandsSlugRouteImport } from './routes/brands/$slug'
 import { Route as ProductsSlugRouteImport } from './routes/products/$slug'
 import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
+import { Route as ApiChatSessionRouteImport } from './routes/api/chat.session'
 import { Route as ApiCheckoutBankTransferRouteImport } from './routes/api/checkout/bank-transfer'
 import { Route as ApiCheckoutConfigRouteImport } from './routes/api/checkout/config'
 import { Route as ApiCustomerSplatRouteImport } from './routes/api/customer/$'
@@ -111,6 +114,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAccessoriesRoute = AdminAccessoriesRouteImport.update({
   id: '/accessories',
   path: '/accessories',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAiRoute = AdminAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAuditRoute = AdminAuditRouteImport.update({
@@ -203,6 +211,11 @@ const ApiCatalogRoute = ApiCatalogRouteImport.update({
   path: '/api/catalog',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatRoute = ApiChatRouteImport.update({
+  id: '/api/chat',
+  path: '/api/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLeadsRoute = ApiLeadsRouteImport.update({
   id: '/api/leads',
   path: '/api/leads',
@@ -243,6 +256,11 @@ const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
   path: '/api/admin/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiChatSessionRoute = ApiChatSessionRouteImport.update({
+  id: '/session',
+  path: '/session',
+  getParentRoute: () => ApiChatRoute,
+} as any)
 const ApiCheckoutBankTransferRoute = ApiCheckoutBankTransferRouteImport.update({
   id: '/api/checkout/bank-transfer',
   path: '/api/checkout/bank-transfer',
@@ -282,6 +300,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
   '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/ai': typeof AdminAiRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/coupons': typeof AdminCouponsRoute
@@ -300,6 +319,7 @@ export interface FileRoutesByFullPath {
   '/admin/team': typeof AdminTeamRoute
   '/admin/users': typeof AdminUsersRoute
   '/api/catalog': typeof ApiCatalogRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/api/leads': typeof ApiLeadsRoute
   '/api/order-status': typeof ApiOrderStatusRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -309,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/chat/session': typeof ApiChatSessionRoute
   '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
   '/api/customer/$': typeof ApiCustomerSplatRoute
@@ -326,6 +347,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
   '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/ai': typeof AdminAiRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/coupons': typeof AdminCouponsRoute
@@ -344,6 +366,7 @@ export interface FileRoutesByTo {
   '/admin/team': typeof AdminTeamRoute
   '/admin/users': typeof AdminUsersRoute
   '/api/catalog': typeof ApiCatalogRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/api/leads': typeof ApiLeadsRoute
   '/api/order-status': typeof ApiOrderStatusRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -353,6 +376,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/brands': typeof BrandsIndexRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/chat/session': typeof ApiChatSessionRoute
   '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
   '/api/customer/$': typeof ApiCustomerSplatRoute
@@ -372,6 +396,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/survey': typeof SurveyRoute
   '/admin/accessories': typeof AdminAccessoriesRoute
+  '/admin/ai': typeof AdminAiRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/brands': typeof AdminBrandsRoute
   '/admin/coupons': typeof AdminCouponsRoute
@@ -390,6 +415,7 @@ export interface FileRoutesById {
   '/admin/team': typeof AdminTeamRoute
   '/admin/users': typeof AdminUsersRoute
   '/api/catalog': typeof ApiCatalogRoute
+  '/api/chat': typeof ApiChatRouteWithChildren
   '/api/leads': typeof ApiLeadsRoute
   '/api/order-status': typeof ApiOrderStatusRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -399,6 +425,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/brands/': typeof BrandsIndexRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/chat/session': typeof ApiChatSessionRoute
   '/api/checkout/bank-transfer': typeof ApiCheckoutBankTransferRoute
   '/api/checkout/config': typeof ApiCheckoutConfigRoute
   '/api/customer/$': typeof ApiCustomerSplatRoute
@@ -419,6 +446,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/survey'
     | '/admin/accessories'
+    | '/admin/ai'
     | '/admin/audit'
     | '/admin/brands'
     | '/admin/coupons'
@@ -437,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin/team'
     | '/admin/users'
     | '/api/catalog'
+    | '/api/chat'
     | '/api/leads'
     | '/api/order-status'
     | '/blog/$slug'
@@ -446,6 +475,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/brands/'
     | '/api/admin/$'
+    | '/api/chat/session'
     | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
     | '/api/customer/$'
@@ -463,6 +493,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/survey'
     | '/admin/accessories'
+    | '/admin/ai'
     | '/admin/audit'
     | '/admin/brands'
     | '/admin/coupons'
@@ -481,6 +512,7 @@ export interface FileRouteTypes {
     | '/admin/team'
     | '/admin/users'
     | '/api/catalog'
+    | '/api/chat'
     | '/api/leads'
     | '/api/order-status'
     | '/blog/$slug'
@@ -490,6 +522,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/brands'
     | '/api/admin/$'
+    | '/api/chat/session'
     | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
     | '/api/customer/$'
@@ -508,6 +541,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/survey'
     | '/admin/accessories'
+    | '/admin/ai'
     | '/admin/audit'
     | '/admin/brands'
     | '/admin/coupons'
@@ -526,6 +560,7 @@ export interface FileRouteTypes {
     | '/admin/team'
     | '/admin/users'
     | '/api/catalog'
+    | '/api/chat'
     | '/api/leads'
     | '/api/order-status'
     | '/blog/$slug'
@@ -535,6 +570,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/brands/'
     | '/api/admin/$'
+    | '/api/chat/session'
     | '/api/checkout/bank-transfer'
     | '/api/checkout/config'
     | '/api/customer/$'
@@ -554,6 +590,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SurveyRoute: typeof SurveyRoute
   ApiCatalogRoute: typeof ApiCatalogRoute
+  ApiChatRoute: typeof ApiChatRouteWithChildren
   ApiLeadsRoute: typeof ApiLeadsRoute
   ApiOrderStatusRoute: typeof ApiOrderStatusRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -653,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/accessories'
       fullPath: '/admin/accessories'
       preLoaderRoute: typeof AdminAccessoriesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/ai': {
+      id: '/admin/ai'
+      path: '/ai'
+      fullPath: '/admin/ai'
+      preLoaderRoute: typeof AdminAiRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/audit': {
@@ -781,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCatalogRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat': {
+      id: '/api/chat'
+      path: '/api/chat'
+      fullPath: '/api/chat'
+      preLoaderRoute: typeof ApiChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/leads': {
       id: '/api/leads'
       path: '/api/leads'
@@ -837,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/chat/session': {
+      id: '/api/chat/session'
+      path: '/session'
+      fullPath: '/api/chat/session'
+      preLoaderRoute: typeof ApiChatSessionRouteImport
+      parentRoute: typeof ApiChatRoute
+    }
     '/api/checkout/bank-transfer': {
       id: '/api/checkout/bank-transfer'
       path: '/api/checkout/bank-transfer'
@@ -877,6 +935,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminAccessoriesRoute: typeof AdminAccessoriesRoute
+  AdminAiRoute: typeof AdminAiRoute
   AdminAuditRoute: typeof AdminAuditRoute
   AdminBrandsRoute: typeof AdminBrandsRoute
   AdminCouponsRoute: typeof AdminCouponsRoute
@@ -899,6 +958,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAccessoriesRoute: AdminAccessoriesRoute,
+  AdminAiRoute: AdminAiRoute,
   AdminAuditRoute: AdminAuditRoute,
   AdminBrandsRoute: AdminBrandsRoute,
   AdminCouponsRoute: AdminCouponsRoute,
@@ -921,6 +981,17 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface ApiChatRouteChildren {
+  ApiChatSessionRoute: typeof ApiChatSessionRoute
+}
+
+const ApiChatRouteChildren: ApiChatRouteChildren = {
+  ApiChatSessionRoute: ApiChatSessionRoute,
+}
+
+const ApiChatRouteWithChildren =
+  ApiChatRoute._addFileChildren(ApiChatRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
@@ -933,6 +1004,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SurveyRoute: SurveyRoute,
   ApiCatalogRoute: ApiCatalogRoute,
+  ApiChatRoute: ApiChatRouteWithChildren,
   ApiLeadsRoute: ApiLeadsRoute,
   ApiOrderStatusRoute: ApiOrderStatusRoute,
   BlogSlugRoute: BlogSlugRoute,

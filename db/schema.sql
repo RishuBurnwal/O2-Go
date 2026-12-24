@@ -710,3 +710,62 @@ CREATE TABLE IF NOT EXISTS audit_log (
   KEY ix_audit_actor (actor, created_at),
   KEY ix_audit_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------------
+-- AI Chatbot: sessions, messages, and captured leads
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `ai_chat_sessions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `session_key` varchar(64) NOT NULL,
+  `user_name` varchar(120) NOT NULL DEFAULT '',
+  `user_email` varchar(190) NOT NULL DEFAULT '',
+  `user_phone` varchar(40) NOT NULL DEFAULT '',
+  `meta` json DEFAULT NULL,
+  `status` enum('open','handoff_requested','agent','closed') NOT NULL DEFAULT 'open',
+  `assigned_agent` varchar(60) DEFAULT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3),
+  `last_message_at` datetime(3) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ai_session_key` (`session_key`),
+  KEY `ix_ai_sessions_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `ai_chat_messages` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `session_id` bigint(20) unsigned NOT NULL,
+  `sender` enum('user','ai','agent') NOT NULL,
+  `content` text NOT NULL,
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`id`),
+  KEY `ix_ai_messages_session` (`session_id`),
+  CONSTRAINT `fk_ai_msg_session` FOREIGN KEY (`session_id`) REFERENCES `ai_chat_sessions` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS `ai_leads` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `session_key` varchar(64) NOT NULL DEFAULT '',
+  `name` varchar(120) NOT NULL DEFAULT '',
+  `email` varchar(190) NOT NULL DEFAULT '',
+  `phone` varchar(40) NOT NULL DEFAULT '',
+  `fields` json DEFAULT NULL,
+  `source` varchar(40) NOT NULL DEFAULT 'chatbot',
+  `created_at` datetime(3) NOT NULL DEFAULT current_timestamp(3),
+  PRIMARY KEY (`id`),
+  KEY `ix_ai_leads_session` (`session_key`),
+  KEY `ix_ai_leads_email` (`email`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- Simple IP-based API rate limiting
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `api_rate_limits` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `bucket` varchar(64) NOT NULL,
+  `ip` varchar(64) NOT NULL DEFAULT '',
+  `window_start` int(10) unsigned NOT NULL,
+  `hits` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_rate_bucket_ip_window` (`bucket`,`ip`,`window_start`),
+  KEY `ix_rate_window` (`window_start`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -20,6 +20,7 @@ export type AdminPageSection =
   | "leads"
   | "users"
   | "team"
+  | "ai"
   | "settings"
   | "audit"
   | "profile";

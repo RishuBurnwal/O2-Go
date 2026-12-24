@@ -87,6 +87,9 @@ import {
   hasOwn,
   str,
   num,
+  query,
+  queryOne,
+  getPool,
 } from "./db.server";
 
 const IDLE_COOKIE_MAX_AGE = ADMIN_IDLE_SECONDS;
@@ -500,6 +503,7 @@ export async function handleAdminRequest(request: Request): Promise<Response> {
     /* -------------------------------- team ------------------------------- */
     if (resource === "team" && rest.length === 1) {
       if (method === "GET") {
+        requireCan(ctx, "team.view");
         return jsonResponse({
           admins: await listAdmins(),
           roles: ADMIN_ROLES,
@@ -767,6 +771,102 @@ export async function handleAdminRequest(request: Request): Promise<Response> {
         return jsonResponse({ ok: true, leads: await listLeads() });
       }
       return methodNotAllowed();
+    }
+
+    /* ------------------------------ ai chats ------------------------------ */
+    if (resource === "ai-chats" && rest.length === 0) {
+      requireCan(ctx, "settings.view");
+      if (method !== "GET") return methodNotAllowed();
+      const chats = await query(
+        "SELECT s.*, (SELECT content FROM ai_chat_messages m WHERE m.session_id = s.id ORDER BY m.id DESC LIMIT 1) AS last_message, (SELECT COUNT(*) FROM ai_chat_messages m WHERE m.session_id = s.id) AS message_count FROM ai_chat_sessions s ORDER BY COALESCE(s.last_message_at, s.created_at) DESC LIMIT 100",
+      );
+      return jsonResponse({
+        chats: chats.map((r) => ({
+          id: Number(r["id"]),
+          sessionKey: String(r["session_key"] ?? ""),
+          name: String(r["user_name"] ?? ""),
+          email: String(r["user_email"] ?? ""),
+          phone: String(r["user_phone"] ?? ""),
+          status: String(r["status"] ?? "open"),
+          lastMessage: String(r["last_message"] ?? ""),
+          messageCount: Number(r["message_count"] ?? 0),
+          lastMessageAt: r["last_message_at"] ? String(r["last_message_at"]) : null,
+        })),
+      });
+    }
+    if (resource === "ai-chats" && rest.length === 1) {
+      requireCan(ctx, "settings.view");
+      const chatId = Number(rest[0]);
+      if (!Number.isFinite(chatId) || chatId <= 0) throw new HttpError("Invalid chat id.", 400);
+      const row = await queryOne("SELECT * FROM ai_chat_sessions WHERE id = ? LIMIT 1", [chatId]);
+      if (!row) throw new HttpError("Chat not found.", 404);
+      if (method === "GET") {
+        const msgs = await query(
+          "SELECT id, sender, content, created_at FROM ai_chat_messages WHERE session_id = ? ORDER BY id ASC LIMIT 500",
+          [chatId],
+        );
+        return jsonResponse({
+          chat: {
+            id: chatId,
+            name: String(row["user_name"] ?? ""),
+            email: String(row["user_email"] ?? ""),
+            phone: String(row["user_phone"] ?? ""),
+            status: String(row["status"] ?? "open"),
+            assignedAgent: row["assigned_agent"] ?? null,
+            messages: msgs.map((m) => ({
+              id: Number(m["id"]),
+              sender: String(m["sender"] ?? "ai"),
+              content: String(m["content"] ?? ""),
+              createdAt: String(m["created_at"] ?? ""),
+            })),
+          },
+        });
+      }
+      if (method === "POST") {
+        requireCan(ctx, "settings.edit");
+        const body = (await parseBody(request)) as Record<string, unknown>;
+        const action = String(body["action"] ?? "message");
+        if (action === "message") {
+          const content = String(body["content"] ?? "").trim();
+          if (!content) throw new HttpError("Message is empty.", 400);
+          await getPool().execute(
+            "INSERT INTO ai_chat_messages (session_id, sender, content) VALUES (?, 'agent', ?)",
+            [chatId, content.slice(0, 4000)],
+          );
+          await getPool().execute(
+            "UPDATE ai_chat_sessions SET status = 'agent', assigned_agent = ?, updated_at = CURRENT_TIMESTAMP(3), last_message_at = NOW() WHERE id = ?",
+            [ctx.username, chatId],
+          );
+        } else if (action === "takeover") {
+          await getPool().execute(
+            "UPDATE ai_chat_sessions SET status = 'agent', assigned_agent = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+            [ctx.username, chatId],
+          );
+        } else if (action === "close") {
+          await getPool().execute(
+            "UPDATE ai_chat_sessions SET status = 'closed', updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+            [chatId],
+          );
+        } else if (action === "reopen") {
+          await getPool().execute(
+            "UPDATE ai_chat_sessions SET status = 'open', updated_at = CURRENT_TIMESTAMP(3) WHERE id = ?",
+            [chatId],
+          );
+        } else {
+          throw new HttpError("Unknown action.", 400);
+        }
+        const refreshed = await queryOne("SELECT status FROM ai_chat_sessions WHERE id = ? LIMIT 1", [chatId]);
+        return jsonResponse({ ok: true, status: String(refreshed?.["status"] ?? "open") });
+      }
+      return methodNotAllowed();
+    }
+    if (resource === "ai-leads" && rest.length === 0) {
+      requireCan(ctx, "settings.view");
+      if (method !== "GET") return methodNotAllowed();
+      const rows = await query(
+        "SELECT id, session_key, name, email, phone, fields, source, created_at FROM ai_leads ORDER BY id DESC LIMIT 200",
+      );
+      return jsonResponse({ leads: rows });
     }
 
     /* ------------------------------- settings ----------------------------- */

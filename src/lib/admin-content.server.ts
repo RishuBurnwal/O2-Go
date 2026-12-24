@@ -744,6 +744,11 @@ export async function saveShipment(input: Record<string, unknown>, actor: string
   if (!["pending", "shipped", "delivered", "returned"].includes(status)) {
     fail("Invalid shipment status.", 400);
   }
+  // Rx hard gate: a prescription-only order cannot be shipped until its Rx case is approved.
+  const rxStatus = str(order["rx_status"], "pending");
+  if (!["approved", "not_required"].includes(rxStatus) && status !== "returned") {
+    fail("Prescription approval is required before this order can be shipped.", 409);
+  }
   let shippedAt = normalizeDateTime(input["shippedAt"]);
   let deliveredAt = normalizeDateTime(input["deliveredAt"]);
   if (status === "shipped" && !shippedAt) {

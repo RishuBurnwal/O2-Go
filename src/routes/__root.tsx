@@ -22,6 +22,7 @@ import { AddOnsModal } from "../components/site/AddOnsModal";
 import { DuplicatePrompt } from "../components/site/DuplicatePrompt";
 import { FaqSection } from "../components/site/Blocks";
 import { SmoothScroll } from "../components/site/SmoothScroll";
+import { ChatWidget } from "../components/site/ChatWidget";
 import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
@@ -115,6 +116,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap",
       },
     ],
+    scripts: [
+      {
+        async: true,
+        src: "https://www.googletagmanager.com/gtm.js?id=GTM-P8N6H5JB",
+      },
+      {
+        children:
+          "window.dataLayer = window.dataLayer || [];\n  function gtag(){dataLayer.push(arguments);}\n  gtag('js', new Date());",
+      },
+    ],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -171,6 +182,7 @@ function RootComponent() {
           <CartDrawer />
           <AddOnsModal />
           <DuplicatePrompt />
+          <ChatWidget />
           <Toaster position="top-center" />
         </CustomerAuthProvider>
       </CartProvider>

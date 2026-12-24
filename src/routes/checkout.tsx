@@ -15,7 +15,7 @@ export const Route = createFileRoute("/checkout")({
       {
         property: "og:description",
         content:
-          "Secure checkout for portable oxygen concentrators. Payment authorized today, charged after we verify your prescription.",
+          "Secure checkout for portable oxygen concentrators. Order ships after we verify your prescription.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

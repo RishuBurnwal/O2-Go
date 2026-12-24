@@ -19,6 +19,8 @@ export const store = {
   email: "support@o2go.com",
   hours: ["Mon – Fri: 9am – 6pm EST", "Sat: 10am – 2pm EST"],
   address: "701 N. Brand Blvd, Suite 200, Glendale, CA 91203",
+  seoTitleSuffix: "O2 Go",
+  seoDescription: "",
   // Manual bank-transfer details shown at checkout. Update these with your real
   // business account before accepting live transfers.
   bank: {
@@ -43,6 +45,19 @@ export type Product = {
   gallery: string[];
   tagline: string;
   description: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  listPrice?: number | null;
+  salePrice?: number | null;
+  onSale?: boolean;
+  compareAtPrice?: number | null;
+  stockStatus?: string;
+  purchaseLimit?: number | null;
+  indexStatus?: string;
+  canonicalPolicy?: string;
+  inventoryBehavior?: string;
+  gtin?: string;
+  mpn?: string;
   weight: number;
   settings: string;
   maxSetting: number;
@@ -486,7 +501,7 @@ export function applyCatalog(payload: CatalogPayload) {
         return {
           id: s(opt["id"]),
           label: s(opt["label"]),
-          price: n(opt["price"]),
+          price: n(opt["effectivePrice"], n(opt["price"])),
         };
       });
       const accessoryIds = strList(raw["accessoryIds"]);
@@ -499,11 +514,33 @@ export function applyCatalog(payload: CatalogPayload) {
         model: seed?.model ?? modelFromName(name, brand),
         brand,
         type,
-        price: n(raw["price"]),
+        price: n(raw["effectivePrice"], n(raw["price"])),
+        listPrice: raw["listPrice"] == null ? null : n(raw["listPrice"]),
+        salePrice: raw["salePrice"] == null ? null : n(raw["salePrice"]),
+        onSale: raw["onSale"] === true,
+        compareAtPrice: (() => {
+          const eff = n(raw["effectivePrice"], n(raw["price"]));
+          const base = n(raw["price"]);
+          const list = raw["listPrice"] == null ? 0 : n(raw["listPrice"]);
+          const was = raw["onSale"] === true ? Math.max(base, list) : list;
+          return was > eff ? was : null;
+        })(),
+        stockStatus: s(raw["stockStatus"], "available"),
+        purchaseLimit: raw["purchaseLimit"] == null ? null : n(raw["purchaseLimit"]),
+        indexStatus: s(raw["indexStatus"], "index"),
+        canonicalPolicy: s(raw["canonicalPolicy"], "self"),
+        inventoryBehavior: s(raw["inventoryBehavior"], "supplier_on_demand"),
+        gtin: s(raw["gtin"]),
+        mpn: s(raw["mpn"]),
         image: s(raw["image"]),
         gallery: strList(raw["gallery"]),
         tagline: s(raw["tagline"]),
-        description: stripHtml(s(raw["short"])) || s(raw["tagline"]),
+        description:
+          stripHtml(s(raw["description"])) ||
+          stripHtml(s(raw["short"])) ||
+          s(raw["tagline"]),
+        seoTitle: s(raw["seoTitle"]),
+        seoDescription: s(raw["seoDescription"]),
         weight: n(raw["weight"]),
         settings: s(raw["settings"]),
         maxSetting: n(raw["maxSetting"]),
@@ -522,7 +559,9 @@ export function applyCatalog(payload: CatalogPayload) {
         batteryOptions:
           batteryOptions.length > 0
             ? batteryOptions
-            : (seed?.batteryOptions ?? [{ id: "standard", label: "Standard Battery", price: n(raw["price"]) }]),
+            : (seed?.batteryOptions ?? [
+                { id: "standard", label: "Standard Battery", price: n(raw["effectivePrice"], n(raw["price"])) },
+              ]),
         delivery: s(raw["delivery"]),
         ...(seed?.badge ? { badge: seed.badge } : {}),
       };
@@ -611,6 +650,13 @@ export function applyCatalog(payload: CatalogPayload) {
   }
 
   const settings = payload.settings ?? {};
+  const seoDefaults = (settings["seo.defaults"] ?? {}) as Record<string, unknown>;
+  if (typeof seoDefaults["titleSuffix"] === "string" && seoDefaults["titleSuffix"]) {
+    store.seoTitleSuffix = seoDefaults["titleSuffix"];
+  }
+  if (typeof seoDefaults["description"] === "string") {
+    store.seoDescription = seoDefaults["description"];
+  }
   const contact = (settings["store.contact"] ?? {}) as Record<string, unknown>;
   if (typeof contact["phone"] === "string" && contact["phone"]) {
     store.phone = contact["phone"];

@@ -72,6 +72,13 @@ function toIntOrNull(value: string): number | null {
   return n === null ? null : Math.trunc(n);
 }
 
+function toLines(value: string): string[] {
+  return value
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
 function AdminProducts() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [brands, setBrands] = useState<AdminBrand[]>([]);
@@ -673,6 +680,41 @@ function AdminProducts() {
                     </option>
                   ))}
                 </select>
+              </label>
+            </div>
+          </section>
+
+          <section className="mt-5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              Media & content lists
+            </h3>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <label className={`${labelClass} sm:col-span-2`}>
+                Gallery image URLs (one per line)
+                <textarea
+                  value={(editing.gallery ?? []).join("\n")}
+                  onChange={(event) => setField("gallery", toLines(event.target.value))}
+                  rows={3}
+                  className={areaClass}
+                />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                Best for (one per line)
+                <textarea
+                  value={(editing.bestFor ?? []).join("\n")}
+                  onChange={(event) => setField("bestFor", toLines(event.target.value))}
+                  rows={3}
+                  className={areaClass}
+                />
+              </label>
+              <label className={`${labelClass} sm:col-span-2`}>
+                What's included (one per line)
+                <textarea
+                  value={(editing.included ?? []).join("\n")}
+                  onChange={(event) => setField("included", toLines(event.target.value))}
+                  rows={3}
+                  className={areaClass}
+                />
               </label>
             </div>
           </section>

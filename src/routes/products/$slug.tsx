@@ -34,6 +34,16 @@ import { Reviews } from "@/components/site/Reviews";
 import { useCart } from "@/components/site/cart";
 import { cn } from "@/lib/utils";
 
+const SITE_URL = "https://o2gohub.com";
+
+function schemaAvailability(p: { stockStatus?: string; inventoryBehavior?: string }): string {
+  const inv = p.inventoryBehavior ?? "supplier_on_demand";
+  if (inv === "discontinued" || p.stockStatus === "unavailable") return "https://schema.org/OutOfStock";
+  if (inv === "preorder") return "https://schema.org/PreOrder";
+  if (inv === "backorder" || p.stockStatus === "backorder") return "https://schema.org/BackOrder";
+  return "https://schema.org/InStock";
+}
+
 export const Route = createFileRoute("/products/$slug")({
   loader: async ({ params }) => {
     // Wait for the DB catalog so products added/published in the admin panel resolve on direct URLs.
@@ -48,14 +58,50 @@ export const Route = createFileRoute("/products/$slug")({
     const d = p
       ? `${p.name}: ${p.weight} lb, ${p.battery}, ${p.settings} settings. ${p.tagline}`
       : "Oxygen concentrator";
+    const seoTitle = p?.seoTitle?.trim();
+    const seoDescription = p?.seoDescription?.trim();
+    const canonicalHref = !p
+      ? ""
+      : p.canonicalPolicy === "none"
+        ? ""
+        : p.canonicalPolicy === "parent"
+          ? `${SITE_URL}/shop`
+          : `${SITE_URL}/products/${p.slug}`;
+    const jsonLd = p
+      ? JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "Product",
+          name: p.fullName,
+          ...(p.sku ? { sku: p.sku } : {}),
+          ...(p.gtin ? { gtin: p.gtin } : {}),
+          ...(p.mpn ? { mpn: p.mpn } : {}),
+          ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
+          description: seoDescription || p.description,
+          image: p.image
+            ? p.image.startsWith("http")
+              ? p.image
+              : `${SITE_URL}${p.image}`
+            : undefined,
+          offers: {
+            "@type": "Offer",
+            price: p.price,
+            priceCurrency: "USD",
+            availability: schemaAvailability(p),
+            ...(canonicalHref ? { url: canonicalHref } : {}),
+          },
+        })
+      : "";
     return {
+      ...(canonicalHref ? { links: [{ rel: "canonical", href: canonicalHref }] } : {}),
+      ...(jsonLd ? { scripts: [{ type: "application/ld+json", children: jsonLd }] } : {}),
       meta: [
-        { title: `${t} | O2 Go` },
-        { name: "description", content: d },
-        { property: "og:title", content: t },
-        { property: "og:description", content: d },
+        { title: seoTitle || `${t} | ${store.seoTitleSuffix || "O2 Go"}` },
+        { name: "description", content: seoDescription || d },
+        { property: "og:title", content: seoTitle || t },
+        { property: "og:description", content: seoDescription || d },
         { property: "og:type", content: "product" },
         { name: "twitter:card", content: "summary_large_image" },
+        ...(p?.indexStatus === "noindex" ? [{ name: "robots", content: "noindex" }] : []),
       ],
     };
   },
@@ -124,9 +170,26 @@ function ProductPage() {
   const option = p.batteryOptions.find((o) => o.id === batteryId) ??
     p.batteryOptions[0] ?? { id: "standard", label: "Standard Battery", price: p.price };
   const price = option.price;
+  // Stock status + inventory behavior come from the catalog (products.stock_status / inventory_behavior).
+  const stockStatus = p.stockStatus ?? "available";
+  const inventoryBehavior = p.inventoryBehavior ?? "supplier_on_demand";
+  const discontinued = inventoryBehavior === "discontinued";
+  const outOfStock = stockStatus === "unavailable" || discontinued;
+  const stockLabel = discontinued
+    ? "Discontinued"
+    : stockStatus === "unavailable"
+      ? "Out of stock"
+      : stockStatus === "lead_time"
+        ? "Lead time"
+        : inventoryBehavior === "preorder"
+          ? "Preorder"
+          : stockStatus === "backorder" || inventoryBehavior === "backorder"
+            ? "Backorder"
+            : "In stock";
   // `model` is derived from the manufacturer name and can carry a leading ® / ™.
   const modelName = p.model.replace(/^[®™\s]+/, "").trim() || p.model;
   const addToCart = () => {
+    if (outOfStock) return false;
     const added = addProduct(p, { batteryLabel: option.label, batteryOptionId: option.id, price });
     if (added) toast.success(`${p.name} added to cart`);
     return added;
@@ -235,12 +298,19 @@ function ProductPage() {
                 </span>
                 ({p.reviewCount} reviews)
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-mint px-3 py-1 font-bold text-accent-foreground">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-bold",
+                  outOfStock
+                    ? "bg-red-100 text-red-700"
+                    : "bg-mint text-accent-foreground",
+                )}
+              >
                 <Check className="size-4" />
-                In stock
+                {stockLabel}
               </span>
             </div>
-            <p className="mt-4 text-muted-foreground">{p.description}</p>
+            <p className="mt-4 whitespace-pre-line text-muted-foreground">{p.description}</p>
 
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {[
@@ -259,12 +329,22 @@ function ProductPage() {
             <div className="card-soft mt-6 p-5 md:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-3xl font-extrabold tabular-nums text-navy md:text-4xl">
+                  <p className="flex items-baseline gap-2 text-3xl font-extrabold tabular-nums text-navy md:text-4xl">
                     {money(price)}
+                    {p.compareAtPrice != null && (
+                      <span className="text-base font-semibold text-muted-foreground line-through">
+                        {money(p.compareAtPrice)}
+                      </span>
+                    )}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     Free shipping · Prescription required
                   </p>
+                  {p.purchaseLimit != null && p.purchaseLimit > 0 && (
+                    <p className="text-xs font-semibold text-muted-foreground">
+                      Limit {p.purchaseLimit} per order
+                    </p>
+                  )}
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sky px-3 py-1 text-xs font-bold text-primary">
                   <Truck className="size-4" />
@@ -302,10 +382,11 @@ function ProductPage() {
                 <button
                   type="button"
                   onClick={addToCart}
-                  className="flex h-13 flex-1 items-center justify-center gap-2 rounded-xl bg-success text-lg font-bold text-success-foreground hover:bg-success/90"
+                  disabled={outOfStock}
+                  className="flex h-13 flex-1 items-center justify-center gap-2 rounded-xl bg-success text-lg font-bold text-success-foreground hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ShoppingCart className="size-5" />
-                  Add to Cart
+                  {outOfStock ? "Out of stock" : "Add to Cart"}
                 </button>
                 <button
                   type="button"
@@ -385,10 +466,11 @@ function ProductPage() {
             <button
               type="button"
               onClick={addToCart}
-              className="hidden shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-5 py-3 font-bold text-success-foreground hover:bg-success/90 sm:inline-flex"
+              disabled={outOfStock}
+              className="hidden shrink-0 items-center justify-center gap-2 rounded-xl bg-success px-5 py-3 font-bold text-success-foreground hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-50 sm:inline-flex"
             >
               <ShoppingCart className="size-5" />
-              Add to Cart · {money(price)}
+              {outOfStock ? "Out of stock" : `Add to Cart · ${money(price)}`}
             </button>
           </div>
 
@@ -527,10 +609,11 @@ function ProductPage() {
         <button
           type="button"
           onClick={addToCart}
-          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-success font-bold text-success-foreground"
+          disabled={outOfStock}
+          className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-success font-bold text-success-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ShoppingCart className="size-5" />
-          Add to Cart
+          {outOfStock ? "Out of stock" : "Add to Cart"}
         </button>
       </div>
     </>

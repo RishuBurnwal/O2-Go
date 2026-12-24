@@ -46,7 +46,14 @@ export function ProductCard({ p }: { p: Product }) {
           </span>
         </div>
         <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-          <span className="text-xl font-extrabold tabular-nums text-navy">{money(p.price)}</span>
+          <span className="flex items-baseline gap-2">
+            <span className="text-xl font-extrabold tabular-nums text-navy">{money(p.price)}</span>
+            {p.compareAtPrice != null && (
+              <span className="text-sm font-semibold tabular-nums text-muted-foreground line-through">
+                {money(p.compareAtPrice)}
+              </span>
+            )}
+          </span>
           <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-primary/30 px-3 py-1.5 text-sm font-semibold text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
             View <ArrowRight className="size-4" />
           </span>

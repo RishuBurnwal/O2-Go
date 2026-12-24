@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/checkout/paypal/create")({
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              intent: "AUTHORIZE",
+              intent: "CAPTURE",
               purchase_units: [
                 {
                   custom_id: order.reference,
