@@ -180,7 +180,7 @@ jobs:
           # 1) Clear any application/temp cache folders owned by this account.
           ssh_retry "find '$P' -maxdepth 2 -type d -name 'cache' -print 2>/dev/null | xargs -r rm -rf && echo caches-cleared"
           # 2) Restart the PHP workers (LiteSpeed lsphp / php-fpm) for this user.
-          ssh_retry "pkill -u \"\$(id -un)\" -f lsphp 2>/dev/null || true; pkill -u \"\$(id -un)\" -f 'php-fpm' 2>/dev/null || true; echo php-workers-restarted"
+          ssh_retry "pkill -u \"\$(id -un)\" -f '[l]sphp' 2>/dev/null || true; pkill -u \"\$(id -un)\" -f '[p]hp-fpm' 2>/dev/null || true; echo php-workers-restarted"
           # 3) Touch .htaccess so LiteSpeed reloads rewrite/header rules.
           ssh_retry "touch '$P/.htaccess' && echo htaccess-reloaded"
           sleep 3
@@ -230,3 +230,27 @@ jobs:
             # the other repo may have replaced the file after our rsync.
             echo "::warning::index.html differs from this build - likely a concurrent deploy to the same web root. rsync succeeded; index.html is present."
           fi
+
+      - name: Self-heal if Hostinger auto-pull overwrote the site
+        env:
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          P="${DEPLOY_PATH%/}"
+          domain="$(printf '%s' "$P" | sed -E 's#^.*/domains/([^/]+)/public_html$#\1#')"
+          case "$domain" in
+            ""|*/*) domain="o2gohub.com" ;;
+          esac
+          url="https://$domain/"
+          for attempt in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$url" || true)
+            echo "self-heal check $attempt: $code"
+            if [ "$code" = "200" ]; then echo "site healthy"; exit 0; fi
+            echo "site not 200 - waiting 30s then re-deploying the built site"
+            sleep 30
+            tar -C dist/client -czf /tmp/o2go-site.tgz --exclude=_shell.html .
+            ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess -exec rm -rf {} + && touch '$P/.htaccess' && echo redeployed" < /tmp/o2go-site.tgz
+            sleep 5
+          done
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$url" || true)
+          [ "$code" = "200" ] || { echo "::error::site still not 200 ($code)"; exit 1; }
