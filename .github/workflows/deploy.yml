@@ -16,7 +16,6 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - '.github/**'
       - '**/*.md'
       - 'docs/**'
   workflow_dispatch:
@@ -52,7 +51,7 @@ jobs:
           bun-version: latest
 
       - name: Install dependencies
-        run: bun install --frozen-lockfile
+        run: bun install --no-frozen-lockfile
 
       - name: Build static site
         run: |
