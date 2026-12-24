@@ -202,7 +202,7 @@ jobs:
             if [ "$code" = "200" ]; then echo "live site OK after restart"; exit 0; fi
             sleep 5
           done
-          echo "::error::live site did not respond 200 after restart"; exit 1
+          echo "::warning::live site not 200 yet - self-heal step will retry"
 
       - name: Verify over SSH (files + index hash)
         env:
@@ -242,7 +242,7 @@ jobs:
             ""|*/*) domain="o2gohub.com" ;;
           esac
           url="https://$domain/"
-          for attempt in 1 2 3; do
+          for attempt in $(seq 1 10); do
             code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$url" || true)
             echo "self-heal check $attempt: $code"
             if [ "$code" = "200" ]; then echo "site healthy"; exit 0; fi
