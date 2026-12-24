@@ -1,3 +1,4 @@
+// deploy-pipeline-check: automated deploy verification (harmless comment)
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ArrowRight, Check, ClipboardCheck, FileUp, Headphones, PackageSearch, Phone, ShieldCheck, ShoppingCart, Sparkles, Truck, BatteryCharging } from "lucide-react";
