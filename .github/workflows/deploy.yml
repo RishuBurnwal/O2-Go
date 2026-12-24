@@ -148,21 +148,21 @@ jobs:
           done
           [ "$ok" = 1 ] || { echo "::error::SSH connection failed after retries"; exit 1; }
 
-      - name: Deploy (rsync dist/client -> public_html)
+      - name: Deploy (tar over SSH -> public_html, removes extraneous files)
         env:
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           set -euo pipefail
+          P="${DEPLOY_PATH%/}"
+          tar -C dist/client -czf /tmp/o2go-site.tgz --exclude=_shell.html .
+          ls -lh /tmp/o2go-site.tgz
           ok=0
           for i in 1 2 3 4 5; do
-            if rsync -az --delete --no-times --omit-dir-times --itemize-changes \
-                 --exclude=_shell.html \
-                 -e "ssh -F $HOME/.ssh/config" \
-                 dist/client/ "o2go:${DEPLOY_PATH%/}/"; then ok=1; break; fi
-            echo "rsync attempt $i failed; retrying in $((i*5))s"
+            if ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess -exec rm -rf {} + && echo deployed" < /tmp/o2go-site.tgz; then ok=1; break; fi
+            echo "deploy attempt $i failed; retrying in $((i*5))s"
             sleep $((i*5))
           done
-          [ "$ok" = 1 ] || { echo "::error::rsync failed after retries"; exit 1; }
+          [ "$ok" = 1 ] || { echo "::error::deploy failed after retries"; exit 1; }
 
       - name: Restart web server & clear caches
         env:
