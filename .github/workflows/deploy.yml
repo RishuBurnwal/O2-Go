@@ -71,6 +71,7 @@ jobs:
           set -euo pipefail
           test -f dist/client/index.html || { echo "::error::missing dist/client/index.html"; exit 1; }
           cp .htaccess dist/client/.htaccess
+          echo "deploy $(date -u +%FT%TZ) $(sha256sum dist/client/index.html | cut -c1-12)" > dist/client/deploy-check.txt
           echo "--- deploy root ---"
           ls -la dist/client
 
@@ -158,7 +159,7 @@ jobs:
           ls -lh /tmp/o2go-site.tgz
           ok=0
           for i in 1 2 3 4 5; do
-            if ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess -exec rm -rf {} + && echo deployed" < /tmp/o2go-site.tgz; then ok=1; break; fi
+            if ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess ! -name deploy-check.txt -exec rm -rf {} + && echo deployed" < /tmp/o2go-site.tgz; then ok=1; break; fi
             echo "deploy attempt $i failed; retrying in $((i*5))s"
             sleep $((i*5))
           done
@@ -249,7 +250,7 @@ jobs:
             echo "site not 200 - waiting 30s then re-deploying the built site"
             sleep 30
             tar -C dist/client -czf /tmp/o2go-site.tgz --exclude=_shell.html .
-            ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess -exec rm -rf {} + && touch '$P/.htaccess' && echo redeployed" < /tmp/o2go-site.tgz
+            ssh -o ConnectTimeout=15 o2go "mkdir -p '$P' && tar -xzf - -C '$P' && cd '$P' && find . -mindepth 1 -maxdepth 1 ! -name index.html ! -name assets ! -name images ! -name api ! -name favicon.svg ! -name robots.txt ! -name .htaccess ! -name deploy-check.txt -exec rm -rf {} + && touch '$P/.htaccess' && echo redeployed" < /tmp/o2go-site.tgz || true
             sleep 5
           done
           code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 20 "$url" || true)
